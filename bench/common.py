@@ -25,33 +25,37 @@ def git(cwd, *args, check=True):
     return p.stdout
 
 
-def fill(s):
-    return s.replace("{venv}", str(CACHE / "venv")).replace("{cache}", str(CACHE))
+def fill(s, name=""):
+    return s.replace("{env}", str(CACHE / "env" / name)).replace("{venv}", str(CACHE / "venv")).replace("{cache}", str(CACHE))
 
 
 def repo(name):
     return CACHE / f"{name}.git"
 
 
-def fetch():
+def fetch(only=()):
     """The only step that needs the network. Keeps the history and the installed packages, but no
     checkout: an agent that looks around must not stumble over the fixed source."""
     CACHE.mkdir(exist_ok=True)
     if not (CACHE / "venv").exists():
         subprocess.run([sys.executable, "-m", "venv", str(CACHE / "venv")], check=True)
     for name, p in PROJECTS.items():
+        if only and name not in only:
+            continue
         if not repo(name).exists():
-            tree = CACHE / "tmp"
+            tree = CACHE / f"tmp-{name}"
             shutil.rmtree(tree, ignore_errors=True)
-            git(CACHE, "clone", "-q", "--single-branch", f"--shallow-since={p['since']}", p["url"], "tmp")
+            git(CACHE, "clone", "-q", "--single-branch", f"--shallow-since={p['since']}", p["url"], tree.name)
             git(tree, "checkout", "-q", p["head"])
             env = CACHE / "env" / name
             shutil.rmtree(env, ignore_errors=True)
             env.mkdir(parents=True)
-            for f in p["setup_files"]:
-                shutil.copy(tree / f, env / f)
+            for f in {f for pattern in p["setup_files"] for f in tree.glob(pattern) if f.is_file()}:
+                target = env / f.relative_to(tree)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, target)
             for cmd in p["setup"]:
-                subprocess.run([fill(c) for c in cmd], cwd=env, check=True, stdout=subprocess.DEVNULL)
+                subprocess.run([fill(c, name) for c in cmd], cwd=env, check=True, stdout=subprocess.DEVNULL)
             git(tree, "config", "core.bare", "true")
             git(tree, "config", "uploadpack.allowAnySHA1InWant", "true")
             (tree / ".git").rename(repo(name))
@@ -69,12 +73,15 @@ def workspace(task, path):
     git(path, "reset", "-q", "--hard", "FETCH_HEAD")
     (path / ".git/FETCH_HEAD").unlink()
     script = path / "run-tests"
-    script.write_text(fill(p["run_tests"]))
+    script.write_text(fill(p["run_tests"], task["project"]))
     script.chmod(0o755)
-    for link in p["links"]:
-        (path / link).symlink_to(CACHE / "env" / task["project"] / link)
+    env = CACHE / "env" / task["project"]
+    links = sorted(str(x.relative_to(env)) for pattern in p["links"] for x in env.glob(pattern))
+    for link in links:
+        if (path / link).parent.is_dir():
+            (path / link).symlink_to(env / link)
     with open(path / ".git/info/exclude", "a") as f:
-        f.write("\n".join(["run-tests", ".ctx", *p["links"]]) + "\n")
+        f.write("\n".join(["run-tests", ".ctx", *links]) + "\n")
     if task.get("kind") == "trace":
         put_tests(task, path)
         git(path, "add", "-A")
@@ -141,4 +148,4 @@ def median(xs):
 
 
 if __name__ == "__main__":
-    fetch()
+    fetch(sys.argv[1:])

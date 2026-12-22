@@ -6,6 +6,7 @@ import json
 from common import difference, wilson
 from mine import text_of
 from run import CHEAT, broken, outcome
+import evaluate
 import ledger
 
 
@@ -24,6 +25,35 @@ class Statistics(unittest.TestCase):
         self.assertAlmostEqual(d, 0.2, 6)
         self.assertAlmostEqual(low, 0.0524, 3)
         self.assertAlmostEqual(high, 0.3339, 3)
+
+
+    def test_paired_difference(self):
+        # Closed form of Tango's interval without discordant pairs: z^2 / (n + z^2).
+        d, low, high = evaluate.paired_difference(0, 0, 50)
+        self.assertEqual(d, 0)
+        self.assertAlmostEqual(high, 1.96**2 / (50 + 1.96**2), 4)
+        self.assertAlmostEqual(low, -high, 6)
+        d, low, high = evaluate.paired_difference(9, 1, 30)
+        self.assertTrue(0 < low < d < high)
+        d2, low2, high2 = evaluate.paired_difference(1, 9, 30)
+        self.assertAlmostEqual(low2, -high, 6)
+        self.assertAlmostEqual(high2, -low, 6)
+
+    def test_quotient(self):
+        self.assertAlmostEqual(evaluate.quotient([(1, 2), (8, 4)])[0], 1.0, 9)
+        self.assertEqual(evaluate.quotient([(3, 4)] * 5), evaluate.quotient([(3, 4)] * 5))
+
+    def test_verdicts(self):
+        self.assertEqual(evaluate.verdict((0.8, 0.7, 0.9), (0, -0.04, 0.04)), "A")
+        self.assertEqual(evaluate.verdict((0.8, 0.7, 0.9), (0, -0.2, 0.2)), "A?")
+        self.assertEqual(evaluate.verdict((0.8, 0.7, 1.0), (0, 0, 0)), "B")
+        self.assertEqual(evaluate.verdict((1.2, 1.1, 1.3), (0, 0, 0)), "C")
+        t = lambda p, m: evaluate.token_thesis({"prompt": dict(zip("ABC", p)), "mcp": dict(zip("ABC", m))})
+        self.assertEqual(t("AAA", "CCC"), "BESTÄTIGT")
+        self.assertEqual(t("CCC", "CCC"), "WIDERLEGT")
+        self.assertEqual(t(["A?", "B", "B"], "BBB"), "STRATUMABHÄNGIG")
+        self.assertEqual(t("BBB", "BCB"), "NICHT NACHGEWIESEN")
+        self.assertEqual(t(["A?"] * 3, "BBB"), "NICHT NACHGEWIESEN")
 
 
 class Tasks(unittest.TestCase):

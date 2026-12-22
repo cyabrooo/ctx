@@ -2,30 +2,335 @@
   "django": {
     "url": "https://github.com/django/django.git",
     "head": "75c356457b9c742933124e6dc2eb7422135c5c30",
-    "since": "2025-10-01",
+    "since": "2024-09-01",
     "message": "^Fixed #\\d+",
     "source": "^django/.*\\.py$",
     "test": "^tests/.*test[^/]*\\.py$",
     "other": "^(docs/|tests/|AUTHORS$)",
     "setup_files": [],
-    "setup": [["{venv}/bin/pip", "install", "-q", "asgiref==3.12.1", "sqlparse==0.5.5"]],
+    "setup": [
+      [
+        "{venv}/bin/pip",
+        "install",
+        "-q",
+        "asgiref==3.12.1",
+        "sqlparse==0.5.5"
+      ]
+    ],
     "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/app/test_x.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nlabels=$(for f in \"$@\"; do echo \"$f\" | sed -e 's#^\\./##' -e 's#^tests/##' -e 's#\\.py$##' -e 's#/#.#g'; done)\ncd tests && exec {venv}/bin/python -W ignore runtests.py --parallel 1 $labels\n",
-    "links": []
+    "links": [],
+    "round2": {
+      "stratum": "C",
+      "take": 7
+    }
   },
   "hono": {
     "url": "https://github.com/honojs/hono.git",
     "head": "602ee7762c7fe2e1152a64ab963fdd38f190c0a7",
-    "since": "2025-10-01",
+    "since": "2024-09-01",
     "message": "^fix[(:]",
     "source": "^src/.*\\.tsx?$",
     "test": "^src/.*\\.test\\.tsx?$",
     "other": "^(docs/|README\\.md$)",
-    "setup_files": ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
+    "setup_files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml"
+    ],
     "setup": [
-      ["npm", "install", "--silent", "--prefix", "{cache}/pnpm", "pnpm@12.6.0"],
-      ["{cache}/pnpm/node_modules/.bin/pnpm", "install", "--frozen-lockfile", "--ignore-scripts"]
+      [
+        "npm",
+        "install",
+        "--silent",
+        "--prefix",
+        "{cache}/pnpm",
+        "pnpm@12.6.0"
+      ],
+      [
+        "{cache}/pnpm/node_modules/.bin/pnpm",
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts"
+      ]
     ],
     "run_tests": "#!/bin/sh\n# Usage: ./run-tests src/x.test.ts ...\nexec node_modules/.bin/vitest run --project main --coverage.enabled=false \"$@\"\n",
-    "links": ["node_modules"]
+    "links": [
+      "node_modules"
+    ],
+    "round2": {
+      "stratum": "AB",
+      "take": 6
+    }
+  },
+  "scrapy": {
+    "url": "https://github.com/scrapy/scrapy.git",
+    "head": "5a327c210739f002b1ab422f1d1a4b332df826a3",
+    "since": "2023-06-01",
+    "message": "(?i)^(fix|\\[?bug)",
+    "source": "^scrapy/.*\\.py$",
+    "test": "^tests/test_.*\\.py$",
+    "other": "^(docs/|tests/|NEWS)",
+    "setup_files": [],
+    "setup": [
+      [
+        "python3",
+        "-m",
+        "venv",
+        "{env}/venv"
+      ],
+      [
+        "{env}/venv/bin/pip",
+        "install",
+        "-q",
+        "PyDispatcher",
+        "Twisted",
+        "aiodns",
+        "aioftp",
+        "aiohttp",
+        "backports.zstd",
+        "brotli",
+        "cryptography",
+        "cssselect",
+        "defusedxml",
+        "formerly",
+        "frostwork",
+        "itemadapter",
+        "itemloaders",
+        "lxml",
+        "packaging",
+        "parsel",
+        "platformdirs",
+        "protego",
+        "pyOpenSSL",
+        "queuelib",
+        "service_identity",
+        "tldextract",
+        "w3lib",
+        "zope.interface",
+        "pytest",
+        "pytest-twisted",
+        "pytest-asyncio",
+        "testfixtures",
+        "sybil",
+        "pyftpdlib",
+        "attrs",
+        "pexpect",
+        "uvloop",
+        "boto3",
+        "botocore",
+        "Pillow"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/test_x.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider \"$@\"\n",
+    "links": [],
+    "round2": {
+      "stratum": "AB",
+      "take": 6
+    }
+  },
+  "sphinx": {
+    "url": "https://github.com/sphinx-doc/sphinx.git",
+    "head": "456bf308c6fdf530a7f3e03098462470381bca93",
+    "since": "2023-06-01",
+    "message": "(?i)^fix",
+    "source": "^sphinx/.*\\.py$",
+    "test": "^tests/.*test_.*\\.py$",
+    "other": "^(doc/|tests/|CHANGES|AUTHORS)",
+    "setup_files": [],
+    "setup": [
+      [
+        "python3",
+        "-m",
+        "venv",
+        "{env}/venv"
+      ],
+      [
+        "{env}/venv/bin/pip",
+        "install",
+        "-q",
+        "sphinxcontrib-applehelp",
+        "sphinxcontrib-devhelp",
+        "sphinxcontrib-htmlhelp",
+        "sphinxcontrib-jsmath",
+        "sphinxcontrib-qthelp",
+        "sphinxcontrib-serializinghtml",
+        "Jinja2",
+        "Pygments",
+        "docutils>=0.21,<0.23",
+        "snowballstemmer>=3",
+        "babel",
+        "alabaster",
+        "imagesize",
+        "requests",
+        "roman-numerals",
+        "roman-numerals-py",
+        "packaging",
+        "defusedxml",
+        "pytest",
+        "pytest-xdist",
+        "cython",
+        "setuptools",
+        "typing_extensions",
+        "html5lib"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/test_x/test_y.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider \"$@\"\n",
+    "links": [],
+    "round2": {
+      "stratum": "AB",
+      "take": 6
+    }
+  },
+  "networkx": {
+    "url": "https://github.com/networkx/networkx.git",
+    "head": "b8ddbea92fd41f6c6086d73197922bceed6d9924",
+    "since": "2023-06-01",
+    "message": "(?i)^(fix|bug)",
+    "source": "^networkx/(?!.*tests/).*\\.py$",
+    "test": "^networkx/.*/tests/test_.*\\.py$",
+    "other": "^doc/",
+    "setup_files": [],
+    "setup": [
+      [
+        "python3",
+        "-m",
+        "venv",
+        "{env}/venv"
+      ],
+      [
+        "{env}/venv/bin/pip",
+        "install",
+        "-q",
+        "pytest",
+        "pytest-mpl",
+        "numpy",
+        "scipy",
+        "pandas",
+        "matplotlib",
+        "lxml",
+        "pydot",
+        "sympy"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests networkx/x/tests/test_y.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider \"$@\"\n",
+    "links": [],
+    "round2": {
+      "stratum": "AB",
+      "take": 6
+    }
+  },
+  "ansible": {
+    "url": "https://github.com/ansible/ansible.git",
+    "head": "91aa689620d83055add9f0d55bf3ad2769c42923",
+    "since": "2023-06-01",
+    "message": "(?i)(\\bfix|\\bbug)",
+    "source": "^lib/ansible/.*\\.py$",
+    "test": "^test/units/.*test_.*\\.py$",
+    "other": "^(changelogs/|docs/|test/)",
+    "setup_files": [],
+    "setup": [
+      [
+        "python3",
+        "-m",
+        "venv",
+        "{env}/venv"
+      ],
+      [
+        "{env}/venv/bin/pip",
+        "install",
+        "-q",
+        "jinja2",
+        "PyYAML",
+        "cryptography",
+        "packaging",
+        "resolvelib<2",
+        "bcrypt<5",
+        "passlib",
+        "pexpect",
+        "pywinrm",
+        "pytest",
+        "pytest-mock",
+        "pytest-xdist",
+        "setuptools"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests test/units/x/test_y.py ...\nexport PYTHONPATH=\"$PWD/lib:$PWD/test/lib:$PWD/test\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider -c test/lib/ansible_test/_data/pytest/config/default.ini --rootdir \"$PWD\" \"$@\"\n",
+    "links": [],
+    "round2": {
+      "stratum": "C",
+      "take": 7
+    }
+  },
+  "vue": {
+    "url": "https://github.com/vuejs/core.git",
+    "head": "132459294e814399d3e9e9f8f0fb8cc5bd30a4e2",
+    "since": "2024-09-01",
+    "message": "^fix[(:]",
+    "source": "^packages/[^/]+/src/.*\\.ts$",
+    "test": "^packages/.*/__tests__/.*(\\.spec\\.tsx?|\\.snap)$",
+    "other": "^(CHANGELOG\\.md$)",
+    "setup_files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "packages/**/package.json",
+      "packages-private/**/package.json"
+    ],
+    "setup": [
+      [
+        "npm",
+        "install",
+        "--silent",
+        "--prefix",
+        "{cache}/pnpm",
+        "pnpm@12.6.0"
+      ],
+      [
+        "{cache}/pnpm/node_modules/.bin/pnpm",
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests packages/x/__tests__/y.spec.ts ...\nexec node_modules/.bin/vitest run --project 'unit*' --coverage.enabled=false \"$@\"\n",
+    "links": [
+      "node_modules",
+      "packages/*/node_modules"
+    ],
+    "round2": {
+      "stratum": "AB",
+      "take": 6
+    }
+  },
+  "prettier": {
+    "url": "https://github.com/prettier/prettier.git",
+    "head": "089c328c7bd06ee492ee79ffbe312a3cdecce3bb",
+    "since": "2025-03-01",
+    "message": "(?i)(^fix|\\bfix(es|ed)?\\b)",
+    "source": "^src/.*\\.js$",
+    "test": "^tests/",
+    "other": "^(changelog_unreleased/|docs/|cspell\\.json$|CHANGELOG)",
+    "setup_files": [
+      "package.json",
+      "yarn.lock",
+      ".yarnrc.yml",
+      ".yarn/**",
+      "packages/*/package.json"
+    ],
+    "setup": [
+      [
+        "node",
+        ".yarn/releases/yarn-4.19.0.cjs",
+        "install"
+      ]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/format/js/x/format.test.js ...\ndirs=$(for f in \"$@\"; do case \"$f\" in\n  *.test.js|*.spec.js|tests/unit/*.js|tests/integration/__tests__/*.js) echo \"$f\" ;;\n  */__snapshots__/*) echo \"$f\" | sed -e 's#__snapshots__/##' -e 's#\\.snap$##' ;;\n  *) dirname \"$f\" ;;\nesac; done | sort -u)\nexec node_modules/.bin/jest --ci $dirs\n",
+    "links": [
+      "node_modules"
+    ],
+    "round2": {
+      "stratum": "C",
+      "take": 6
+    }
   }
 }
