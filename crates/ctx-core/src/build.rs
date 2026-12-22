@@ -95,7 +95,10 @@ pub struct Added {
 pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result<Added> {
     let head = repo.head()?;
     if b.commit != head {
-        bail!("bundle is stale: built at {}, HEAD is {head}; run ctx build again", b.commit);
+        bail!(
+            "bundle is stale: built at {}, HEAD is {head}; build a new one (ctx build, MCP: ctx_seed)",
+            b.commit
+        );
     }
     if want.reason.trim().is_empty() && !(want.paths.is_empty() && want.symbols.is_empty()) {
         bail!("an expansion needs a reason");
@@ -200,7 +203,7 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
 }
 
 /// `path:10-20` or `path:10`
-fn split_range(p: &str) -> (&str, Option<(u32, u32)>) {
+pub(crate) fn split_range(p: &str) -> (&str, Option<(u32, u32)>) {
     if let Some((path, r)) = p.rsplit_once(':') {
         let (a, z) = r.split_once('-').unwrap_or((r, r));
         if let (Ok(a), Ok(z)) = (a.parse(), z.parse()) {

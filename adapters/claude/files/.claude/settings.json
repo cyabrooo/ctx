@@ -1,0 +1,20 @@
+{
+  "enabledMcpjsonServers": ["ctx"],
+  "permissions": {
+    "allow": ["mcp__ctx__ctx_seed", "mcp__ctx__ctx_expand", "mcp__ctx__ctx_read", "mcp__ctx__ctx_verify"]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "ctx", "args": ["hook", "session-start"], "timeout": 10 }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Glob|Bash|Read",
+        "hooks": [{ "type": "command", "command": "ctx", "args": ["hook", "pre-tool-use"], "timeout": 10 }]
+      }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "ctx", "args": ["hook", "stop"], "timeout": 900 }] }
+    ]
+  }
+}

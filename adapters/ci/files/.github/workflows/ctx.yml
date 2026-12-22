@@ -1,0 +1,42 @@
+# Fails a pull request whose changes leave the committed bundle, or whose tests are red.
+name: ctx
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # The branch itself, not the merge commit GitHub creates for testing.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      # Set up the project here, so that the test command in .ctx/config.toml works.
+      - name: Install ctx
+        env:
+          URL: ${{ vars.CTX_URL }} # static Linux binary
+          SHA256: ${{ vars.CTX_SHA256 }}
+        run: |
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/ctx"
+          echo "$SHA256  $RUNNER_TEMP/ctx" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/ctx"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Gate
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          ctx verify --base "$(git merge-base "$BASE_REF" HEAD)" | tee "$RUNNER_TEMP/ctx-report.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ctx
+          include-hidden-files: true
+          path: |
+            .ctx/current.*
+            .ctx/acks.json
+            ${{ runner.temp }}/ctx-report.txt

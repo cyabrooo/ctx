@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "ctx hook stop", "timeout": 900 }] }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ mod runner;
 use anyhow::{Context, Result, bail};
 use ctx_core::alloc::sha1_fp;
 use ctx_core::build::file_fp;
-use ctx_core::bundle::{ABSENT, Bundle, Source, State};
+use ctx_core::bundle::{ABSENT, Bundle, Source, State, write_atomic};
 use ctx_core::config::{self, Config};
 use ctx_core::git::Repo;
 use ctx_core::graph::{Edge, EdgeKind, Graph, RESOLVED};
@@ -19,7 +19,9 @@ use std::fmt::Write as _;
 pub use runner::TestRun;
 
 const RECEIPT: &str = "receipt.json";
-const ACKS: &str = "acks.json";
+const ARTIFACTS: &str = "artifacts.json";
+/// In the work tree, so that reviewers and CI see what was confirmed and why.
+const ACKS: &str = ".ctx/acks.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -113,7 +115,7 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
             kind: Kind::DraftBundle,
             path: String::new(),
             detail: "the mandatory expansion step was skipped".into(),
-            fix: "confirm or extend the bundle with ctx expand".into(),
+            fix: "confirm or extend the bundle with ctx expand (MCP: ctx_expand)".into(),
         });
     }
 
@@ -124,7 +126,7 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
             kind: Kind::OutsideBundle,
             path: p.clone(),
             detail: "changed, but not part of the bundle".into(),
-            fix: format!("revert it, or justify it: ctx expand --path {p} --reason \"…\""),
+            fix: format!("undo it, or justify it: ctx expand --path {p} --reason \"…\" (MCP: ctx_expand)"),
         });
     }
 
@@ -140,7 +142,10 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
         r.warnings.push("tests were not run (--no-tests); this result proves nothing about behaviour".into());
     } else {
         let config = Config::load(&repo.root)?;
-        match runner::run(repo, &config, &bundle, &changed)? {
+        let before = repo.changed_since(&base)?;
+        let runs = runner::run(repo, &config, &bundle, &changed)?;
+        remember_artifacts(repo, &before, &changed, &base)?;
+        match runs {
             None => r.violations.push(Violation {
                 kind: Kind::TestsMissing,
                 path: config::PATH.into(),
@@ -182,15 +187,57 @@ fn finish(repo: &Repo, mut r: Report, tree: Option<String>) -> Result<Report> {
 }
 
 /// Paths changed since the bundle was built. Work that was already uncommitted then does
-/// not count, unless it was touched again.
+/// not count, unless it was touched again. Neither do files that running the tests creates.
 pub fn changed_paths(repo: &Repo, b: &Bundle, base: &str) -> Result<BTreeSet<String>> {
     let mut set = repo.changed_since(base)?;
     set.extend(b.dirty.keys().cloned());
+    let artifacts = load_artifacts(repo);
     set.retain(|p| {
         let own = p.starts_with(OWN_DIR) && p != config::PATH;
-        !own && b.dirty.get(p).is_none_or(|fp| *fp != file_fp(repo, p))
+        let known = b.dirty.get(p).or_else(|| artifacts.get(p));
+        !own && !is_cache(p) && known.is_none_or(|fp| *fp != file_fp(repo, p))
     });
     Ok(set)
+}
+
+/// Caches that tools write next to the code, in case .gitignore does not cover them.
+fn is_cache(path: &str) -> bool {
+    path.split('/').any(|c| {
+        matches!(
+            c,
+            "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".coverage" | ".DS_Store"
+        )
+    })
+}
+
+/// Files the gate's own test run has left behind, with their fingerprints.
+fn load_artifacts(repo: &Repo) -> BTreeMap<String, String> {
+    std::fs::read_to_string(repo.state_dir.join(ARTIFACTS))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn remember_artifacts(
+    repo: &Repo,
+    before: &BTreeSet<String>,
+    changed: &BTreeSet<String>,
+    base: &str,
+) -> Result<()> {
+    let mut known = load_artifacts(repo);
+    let old = known.clone();
+    for p in repo.changed_since(base)? {
+        // Something the agent has touched never becomes an artefact.
+        if !before.contains(&p) || (known.contains_key(&p) && !changed.contains(&p)) {
+            let fp = file_fp(repo, &p);
+            known.insert(p, fp);
+        }
+    }
+    known.retain(|p, _| repo.root.join(p).exists());
+    if known != old {
+        std::fs::write(repo.state_dir.join(ARTIFACTS), serde_json::to_string(&known)?)?;
+    }
+    Ok(())
 }
 
 fn tree_state(repo: &Repo, changed: &BTreeSet<String>) -> String {
@@ -201,6 +248,11 @@ fn tree_state(repo: &Repo, changed: &BTreeSet<String>) -> String {
     h.finalize().to_hex().to_string()
 }
 
+/// Identifies the current state of everything that was changed.
+pub fn state(repo: &Repo, b: &Bundle) -> Result<String> {
+    Ok(tree_state(repo, &changed_paths(repo, b, &b.commit)?))
+}
+
 /// Has exactly this state of the work tree passed the gate already? Survives a commit.
 pub fn already_verified(repo: &Repo, b: &Bundle) -> Result<bool> {
     let Ok(text) = std::fs::read_to_string(repo.state_dir.join(RECEIPT)) else { return Ok(false) };
@@ -208,12 +260,12 @@ pub fn already_verified(repo: &Repo, b: &Bundle) -> Result<bool> {
     if receipt.base != b.commit {
         return Ok(false);
     }
-    Ok(receipt.tree == tree_state(repo, &changed_paths(repo, b, &b.commit)?))
+    Ok(receipt.tree == state(repo, b)?)
 }
 
 /// Changed or removed contracts: every certain dependent must be known to whoever changed them.
 fn relevance(b: &Bundle, old: &Graph, new: &Graph, changed: &BTreeSet<String>, r: &mut Report) {
-    let mut unseen_callers: BTreeMap<String, usize> = BTreeMap::new();
+    let mut unseen: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for path in changed {
         let Some(f) = old.file(path) else { continue };
         for n in old.nodes_of(f).skip(1) {
@@ -248,17 +300,20 @@ fn relevance(b: &Bundle, old: &Graph, new: &Graph, changed: &BTreeSet<String>, r
                             was.symbol, e.line
                         ),
                         fix: format!(
-                            "check it: ctx expand --path {from} --reason \"dependent of {}\"",
+                            "check it: ctx expand --path {from} --reason \"dependent of {}\" (MCP: ctx_expand)",
                             was.symbol
                         ),
                     }),
-                    None => *unseen_callers.entry(format!("{path}#{}", was.symbol)).or_default() += 1,
+                    None => {
+                        unseen.entry(from.to_string()).or_default().insert(was.symbol.clone());
+                    }
                 }
             }
         }
     }
-    for (symbol, n) in unseen_callers {
-        r.warnings.push(format!("{symbol} changed its body; {n} dependent files are not in the bundle"));
+    for (from, symbols) in unseen {
+        let list: Vec<&str> = symbols.iter().map(String::as_str).collect();
+        r.warnings.push(format!("{from} is not in the bundle and uses changed code: {}", list.join(", ")));
     }
 }
 
@@ -314,7 +369,7 @@ fn current_fp(g: &Graph, src: &Source, node: Option<u32>) -> String {
 }
 
 fn load_acks(repo: &Repo) -> Vec<Ack> {
-    std::fs::read_to_string(repo.state_dir.join(ACKS))
+    std::fs::read_to_string(repo.root.join(ACKS))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
@@ -343,7 +398,7 @@ pub fn ack(repo: &Repo, id: &str, reason: &str) -> Result<Vec<String>> {
     if places.is_empty() {
         bail!("no changed code carries invariant {id}");
     }
-    std::fs::write(repo.state_dir.join(ACKS), serde_json::to_string_pretty(&acks)?)?;
+    write_atomic(&repo.root.join(ACKS), &(serde_json::to_string_pretty(&acks)? + "\n"))?;
     log::event(repo, "ack", json!({"id": id, "reason": reason}));
     Ok(places)
 }

@@ -68,7 +68,7 @@ fn violation_2_ignored_relevance() {
     // Body only: allowed, but the reader is told.
     edit(&s, "py/pkg/core.py", "return sum(lines)", "return sum(list(lines))");
     let r = verify(&s, 0);
-    assert!(r["warnings"][0].as_str().unwrap().contains("dependent files are not in the bundle"), "{r}");
+    assert!(r["warnings"][0].as_str().unwrap().contains("far/user.py is not in the bundle"), "{r}");
 
     // New signature: the unseen caller is a violation.
     edit(&s, "py/pkg/core.py", "def total(lines):", "def total(lines, tax):");
@@ -186,4 +186,27 @@ fn hanging_tests_are_killed_with_their_children() {
     assert!(r["violations"][0]["detail"].as_str().unwrap().contains("timed out after 1 s"), "{r}");
     assert!(r["tests"][0]["output"].as_str().unwrap().contains("started"));
     assert!(t.elapsed().as_secs() < 10);
+}
+
+#[test]
+fn files_the_test_run_creates_are_not_blamed_on_the_agent() {
+    let s = ready();
+    // `git bundle` stands in for a test tool that leaves files behind.
+    s.write(
+        ".ctx/config.toml",
+        "test = [\"git\", \"bundle\", \"create\", \"-q\", \"report.out\", \"HEAD\"]\n",
+    );
+    s.commit("config");
+    s.ctx(0, &["build", "--path", "py/pkg/core.py#total"]);
+    edit(&s, "py/pkg/core.py", "return sum(lines)", "return sum(list(lines))");
+    s.write("py/pkg/__pycache__/core.cpython-313.pyc", "x");
+    for _ in 0..2 {
+        assert_eq!(verify(&s, 0)["changed"].as_array().unwrap().len(), 1);
+    }
+    assert!(s.path().join("report.out").exists());
+    // Once somebody edits such a file it counts, however often the gate runs.
+    for _ in 0..2 {
+        s.write("report.out", "mine");
+        assert_eq!(kinds(&verify(&s, 1)), ["outside_bundle"]);
+    }
 }

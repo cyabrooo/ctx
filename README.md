@@ -29,6 +29,20 @@ zufällige Reihenfolge. Primär zählt die Erfolgsquote mit Wilson-Intervall, se
 bis zur ersten richtigen Datei und der Anteil falscher Dateien. ctx gilt nur dann als nützlich, wenn Tokens
 und Irrelevanz sinken und die Erfolgsquote nicht schlechter wird.
 
+## Benutzen
+
+```
+ctx build --task "withBackoff wartet zu lange" --trace fehler.txt   # Bündel bauen und ausgeben
+ctx expand --symbol RetryPolicy --reason "legt die Pausen fest"     # Fehlendes nachfordern
+ctx verify                                                          # Abschluss prüfen: GREEN oder RED
+ctx ack I-3 --reason "Faktor unverändert"                           # berührte Invariante bestätigen (Mensch)
+```
+
+Mit einem Agenten: [adapters/](adapters/README.md) für Claude Code, Codex, Cursor, Copilot, die rohe API und CI.
+
+Mehr dazu: [Format und Bewertung](docs/FORMAT.md) · [Grenzen](docs/LIMITS.md) · [Bedrohungsmodell](docs/THREATS.md) ·
+[Abnahme](docs/ACCEPTANCE.md)
+
 ## Bauen
 
 ```

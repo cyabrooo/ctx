@@ -1,0 +1,4 @@
+[mcp_servers.ctx]
+command = "ctx"
+args = ["mcp"]
+tool_timeout_sec = 900

@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "ctx": { "type": "stdio", "command": "ctx", "args": ["-C", "${workspaceFolder}", "mcp"] }
+  }
+}

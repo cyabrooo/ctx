@@ -104,6 +104,15 @@ medium = "…"
 large = "…"
 ```
 
+## Weitere Dateien
+
+| Datei | Inhalt | Committen? |
+|---|---|---|
+| `.ctx/acks.json` | bestätigte Invarianten mit Begründung und Fingerabdruck des bestätigten Codes | ja, die CI braucht sie |
+| `.git/ctx/index.db` | Graph, jederzeit neu baubar | liegt außerhalb des Arbeitsbaums |
+| `.git/ctx/log.jsonl` | Protokoll für `ctx stats` | – |
+| `.git/ctx/receipt.json` | letzter grüner Stand, damit der Stop-Hook ihn nicht noch einmal testet | – |
+
 ## Exit-Codes
 
 | Code | Bedeutung |

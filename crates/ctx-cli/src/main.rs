@@ -1,3 +1,4 @@
+mod hook;
 mod watch;
 
 use anyhow::{Context, Result};
@@ -80,6 +81,13 @@ enum Cmd {
         #[arg(long)]
         reason: String,
     },
+    /// MCP server on stdin and stdout
+    Mcp,
+    /// Hooks for coding agents, see adapters/
+    Hook {
+        #[command(subcommand)]
+        event: hook::Hook,
+    },
 }
 
 #[derive(Args)]
@@ -133,6 +141,28 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
+    match cli.cmd {
+        // Both must also work where there is no repository.
+        Cmd::Mcp => {
+            ctx_mcp::serve(&cli.dir, std::io::stdin().lock(), std::io::stdout().lock())?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        Cmd::Hook { event } => {
+            return Ok(match hook::run(event, &read_input("-".as_ref())?) {
+                Ok(answer) => {
+                    if let Some(a) = answer {
+                        println!("{a}");
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("ctx hook: {e:#}");
+                    ExitCode::from(exit::RED)
+                }
+            });
+        }
+        _ => {}
+    }
     let repo = Repo::open(&cli.dir)?;
     match cli.cmd {
         Cmd::Index { watch, coverage, coverage_test } => {
@@ -186,6 +216,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 println!("acknowledged {id} at {place}");
             }
         }
+        Cmd::Mcp | Cmd::Hook { .. } => unreachable!("handled above"),
     }
     Ok(ExitCode::SUCCESS)
 }

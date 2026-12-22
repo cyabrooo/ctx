@@ -15,6 +15,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 ctx-core.workspace = true
+ctx-mcp.workspace = true
 ctx-verify.workspace = true
 notify.workspace = true
 serde.workspace = true

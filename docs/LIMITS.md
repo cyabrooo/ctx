@@ -33,4 +33,9 @@
 - War eine Datei beim Bau des Bündels schon uncommittet verändert und wird danach weiter geändert, vergleicht das Gate
   mit dem Commit und nicht mit dem Zwischenstand.
 - Grün heißt: Die konfigurierten Tests liefen durch. Schlechte Tests machen ein schlechtes Grün.
-- Claude Code beendet eine Runde trotz roten Stop-Hooks, wenn er achtmal in Folge ohne Werkzeugaufruf blockiert hat.
+- Der Stop-Hook gibt nach drei Blockaden ohne neue Änderung oder acht insgesamt auf. Dann endet die Runde rot, mit einer
+  Meldung an den Benutzer. Ohne diese Grenze liefe ein festgefahrener Agent beliebig lange.
+- Welche Suchen und Lesezugriffe in einem Bash-Befehl stecken, erkennt der Hook nur ungefähr. Python-Einzeiler, Skripte
+  und Unteragenten mit eigenen Werkzeugen sieht er nicht.
+- Dateien, die während des Testlaufs neu entstehen, rechnet das Gate den Tests zu, nicht dem Agenten.
+- Cursor und Copilot haben kein automatisches Gate. Ob sie sich an die Regel halten, ist nicht gemessen.

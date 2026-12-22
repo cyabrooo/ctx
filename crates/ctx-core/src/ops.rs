@@ -1,10 +1,10 @@
 //! Operations shared by the command line and the MCP server.
 
-use crate::build::{self, Added};
+use crate::build::{self, Added, file_fp};
 use crate::bundle::{Bundle, Expansion, Source, State};
 use crate::git::Repo;
 use crate::seeds::Request;
-use crate::{config::Config, index, log};
+use crate::{config::Config, index, log, tokens};
 use anyhow::{Context, Result, bail};
 use serde_json::json;
 
@@ -73,6 +73,69 @@ pub fn render_added(repo: &Repo, a: &Added) -> String {
         s += &format!("  <missing>{}</missing>\n", m.replace('&', "&amp;").replace('<', "&lt;"));
     }
     s + "</expansion>\n"
+}
+
+/// Current text of code that belongs to the bundle, with line numbers. `what` is `path`,
+/// `path:10-20` or `path#symbol`. Unchanged code outside the blocks needs an expansion.
+pub fn read(repo: &Repo, what: &str) -> Result<String> {
+    let b = current(repo)?;
+    let (place, symbol) = what.split_once('#').map_or((what, None), |(p, s)| (p, Some(s)));
+    let (path, mut range) = match symbol {
+        Some(_) => (place, None),
+        None => build::split_range(place),
+    };
+    let path = path.trim_start_matches("./").replace('\\', "/");
+    if !b.has_path(&path) {
+        bail!("{path} is not part of the bundle; request it with ctx_expand");
+    }
+    let src = Source::new(repo);
+    let total = src.lines(&path).len() as u32;
+    if let Some(name) = symbol {
+        let (g, _) = index::update(repo)?;
+        let node = g.file(&path).and_then(|f| g.find_symbol(f, name));
+        let Some(n) = node.map(|n| &g.nodes[n as usize]) else { bail!("{path} has no symbol {name}") };
+        range = Some((n.start, n.end));
+    }
+    let blocks: Vec<(u32, u32)> =
+        b.all_blocks().filter(|x| x.path == path && !x.is_planned()).map(|x| (x.start, x.end)).collect();
+    // Once a file was edited, the old line numbers say nothing any more.
+    let edited = blocks.is_empty()
+        || b.all_blocks().any(|x| x.path == path && src.fp(&path, x.start, x.end) != x.fp)
+        || b.dirty
+            .get(&path)
+            .map_or_else(|| is_changed(repo, &path), |fp| Ok(*fp != file_fp(repo, &path)))?;
+    let parts = match range {
+        Some((a, z)) => {
+            if a == 0 || a > z || a > total {
+                bail!("{path} has {total} lines");
+            }
+            if !edited && !blocks.iter().any(|&(s, e)| s <= a && z.min(total) <= e) {
+                let have: Vec<String> = blocks.iter().map(|(s, e)| format!("{s}-{e}")).collect();
+                bail!("the bundle has lines {} of {path}; request more with ctx_expand", have.join(", "));
+            }
+            vec![(a, z.min(total))]
+        }
+        None if edited => vec![(1, total)],
+        None => blocks,
+    };
+    let mut out = String::new();
+    for (i, (a, z)) in parts.into_iter().enumerate() {
+        if i > 0 {
+            out += "...\n";
+        }
+        for (n, line) in (a..=z).zip(src.text(&path, a, z).split('\n')) {
+            out += &format!("{n}\t{line}\n");
+        }
+    }
+    let size = tokens::estimate(out.len());
+    if size > b.budget {
+        bail!("{path} is about {size} tokens long; ask for a line range");
+    }
+    Ok(out)
+}
+
+fn is_changed(repo: &Repo, path: &str) -> Result<bool> {
+    Ok(repo.dirty()?.contains(path))
 }
 
 /// Hooks only act on a bundle that was built in the running session.

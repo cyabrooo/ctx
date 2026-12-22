@@ -5,6 +5,7 @@ use ctx_core::bundle::Bundle;
 use ctx_core::config::Config;
 use ctx_core::git::Repo;
 use ctx_core::graph::is_test_path;
+use ctx_parse::Lang;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -50,9 +51,10 @@ pub fn run(repo: &Repo, c: &Config, b: &Bundle, changed: &BTreeSet<String>) -> R
 fn is_suite(path: &str) -> bool {
     let file = path.rsplit('/').next().unwrap_or(path);
     let stem = file.split('.').next().unwrap_or(file);
-    match file.rsplit_once('.').map(|x| x.1) {
-        Some("py") => stem.starts_with("test_") || stem.ends_with("_test") || stem == "tests",
-        _ => file.contains(".test.") || file.contains(".spec.") || is_test_path(path),
+    match Lang::from_path(path) {
+        None => false, // compiled files, snapshots, data
+        Some(Lang::Python) => stem.starts_with("test_") || stem.ends_with("_test") || stem == "tests",
+        Some(_) => file.contains(".test.") || file.contains(".spec.") || is_test_path(path),
     }
 }
 
@@ -161,5 +163,6 @@ mod tests {
     fn suites_and_helpers() {
         assert!(is_suite("tests/test_a.py") && is_suite("x/a.spec.ts") && is_suite("test/a.js"));
         assert!(!is_suite("tests/conftest.py") && !is_suite("tests/models.py"));
+        assert!(!is_suite("tests/__pycache__/test_a.cpython-313.pyc") && !is_suite("test/a.snap"));
     }
 }

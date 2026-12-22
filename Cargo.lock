@@ -237,6 +237,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctx-core",
+ "ctx-mcp",
  "ctx-verify",
  "notify",
  "serde",
@@ -265,6 +266,13 @@ dependencies = [
 [[package]]
 name = "ctx-mcp"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ctx-core",
+ "ctx-verify",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "ctx-parse"
