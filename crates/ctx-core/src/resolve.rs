@@ -8,7 +8,7 @@
 use crate::graph::*;
 use crate::store::{Coverage, Entry};
 use ctx_parse::{DefKind, FileFacts, Import, Lang, Recv, Ref, RefKind};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// More same-named candidates than this are reported as one entry instead of one each.
 const MAX_CANDIDATES: usize = 5;
@@ -220,7 +220,7 @@ pub fn build(repo_id: &str, entries: &BTreeMap<String, Entry>, coverage: &[Cover
                 parent: d.parent.map(|p| base + 1 + p),
             });
             // `describe("RetryPolicy")` is a title, not a binding.
-            if d.parent.is_none() && d.kind != DefKind::Test {
+            if e.facts.as_ref().is_some_and(|f| f.is_module_level(d)) && d.kind != DefKind::Test {
                 unit.top.entry(&d.name).or_default().push(idx);
             }
             unit.symbols.insert(&d.symbol, idx);
@@ -776,13 +776,27 @@ fn coverage_edges(r: &Resolver, files: &[File], nodes: &[Node], cov: &[Coverage]
         }
         let u = &r.units[f as usize];
         let count = u.facts.map_or(0, |x| x.defs.len()) as u32;
-        for n in u.base + 1..=u.base + count {
-            let node = &nodes[n as usize];
-            // The `def` line itself runs on import; only body lines prove coverage.
-            if c.lines.iter().any(|&l| l > node.start && l <= node.end) {
-                out.push(edge(r.units[t as usize].base, Some(n), EdgeKind::Covers, EXACT, 1, "coverage"));
+        let mut hit = BTreeSet::new();
+        for &l in &c.lines {
+            let inside = (u.base + 1..=u.base + count).filter(|&n| {
+                let x = &nodes[n as usize];
+                x.start <= l && l <= x.end
+            });
+            // Importing a file runs its `def` lines and class bodies. Only a line inside a
+            // function proves that a definition, and what it is nested in, was used.
+            let inner = inside.min_by_key(|&n| (nodes[n as usize].end - nodes[n as usize].start, n));
+            let runs = |&n: &u32| {
+                let first = u.facts.map_or(u32::MAX, |f| f.defs[(n - u.base - 1) as usize].runs_from);
+                nodes[n as usize].kind.is_callable() && l >= first
+            };
+            let mut cur = inner.filter(runs);
+            while let Some(n) = cur {
+                hit.insert(n);
+                cur = nodes[n as usize].parent;
             }
         }
+        let test = r.units[t as usize].base;
+        out.extend(hit.into_iter().map(|n| edge(test, Some(n), EdgeKind::Covers, EXACT, 1, "coverage")));
     }
     out
 }

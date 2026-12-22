@@ -30,10 +30,11 @@ pub enum NodeKind {
     Enum,
     Var,
     Test,
+    Namespace,
 }
 
 impl NodeKind {
-    pub const ALL: [NodeKind; 9] = [
+    pub const ALL: [NodeKind; 10] = [
         NodeKind::Module,
         NodeKind::Function,
         NodeKind::Method,
@@ -43,6 +44,7 @@ impl NodeKind {
         NodeKind::Enum,
         NodeKind::Var,
         NodeKind::Test,
+        NodeKind::Namespace,
     ];
 
     pub fn is_callable(self) -> bool {
@@ -62,6 +64,7 @@ impl From<ctx_parse::DefKind> for NodeKind {
             D::Enum => NodeKind::Enum,
             D::Var => NodeKind::Var,
             D::Test => NodeKind::Test,
+            D::Namespace => NodeKind::Namespace,
         }
     }
 }

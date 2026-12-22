@@ -89,6 +89,29 @@ fn coverage_links_tests_to_code() {
 }
 
 #[test]
+fn cobertura_needs_the_name_of_the_test() {
+    let s = Sandbox::new(&[
+        (
+            "src/lib.py",
+            "class A:\n    def hit(self):\n        return 1\n\n    # not run\n    def miss(self):\n        return 2\n\n\nclass B:\n    def __init__(self):\n        self.x = 1\n",
+        ),
+        ("tests/test_x.py", "def test_x(): ...\n"),
+        (
+            "coverage.xml",
+            "<?xml version=\"1.0\" ?>\n<coverage version=\"7.6\"><sources><source>src</source></sources><packages><package name=\".\"><classes>\n\
+             <class name=\"lib.py\" filename=\"lib.py\"><methods/><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/><line number=\"3\" hits=\"1\"/>\
+             <line number=\"6\" hits=\"1\"/><line number=\"7\" hits=\"0\"/><line number=\"10\" hits=\"1\"/><line number=\"11\" hits=\"1\"/><line number=\"12\" hits=\"0\"/></lines></class>\n\
+             </classes></package></packages></coverage>\n",
+        ),
+    ]);
+    let before = n(&s.json(0, &["index", "--json"]), "edges");
+    s.ctx(2, &["index", "--coverage", "coverage.xml"]);
+    s.ctx(0, &["index", "--coverage", "coverage.xml", "--coverage-test", "tests/test_x.py"]);
+    let after = n(&s.json(0, &["index", "--json"]), "edges");
+    assert_eq!(after, before + 2, "A.hit and A; the def lines of A.miss and B only ran on import");
+}
+
+#[test]
 fn watcher_picks_up_changes() {
     use std::io::{BufRead, BufReader};
     use std::process::{Command, Stdio};

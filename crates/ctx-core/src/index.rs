@@ -7,9 +7,11 @@ use crate::store::{Coverage, Entry, Store};
 use anyhow::{Context, Result, bail};
 use ctx_parse::Lang;
 use rayon::prelude::*;
+use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::LazyLock;
 use std::time::Instant;
 
 /// Larger files are generated or data; they stay out of the graph.
@@ -162,8 +164,43 @@ fn entry(path: &str, bytes: &[u8], hash: String) -> Entry {
     Entry { hash, lines, facts, package }
 }
 
-/// Imports an lcov report. `TN:` must name the test file; `default_test` fills in if it is empty.
-pub fn import_coverage(repo: &Repo, lcov: &str, default_test: Option<&str>) -> Result<usize> {
+/// A Cobertura report (`coverage.xml`) in the terms of lcov. It cannot say which test ran a
+/// line, so `--coverage-test` has to.
+fn cobertura_as_lcov(xml: &str) -> String {
+    static TAG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"<(/?)(source|class|line)\b([^>]*)>([^<]*)").unwrap());
+    static ATTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([\w-]+)\s*=\s*"([^"]*)""#).unwrap());
+    let mut out = String::new();
+    let mut source = "";
+    for c in TAG.captures_iter(xml) {
+        let attr = |k: &str| {
+            ATTR.captures_iter(c.get(3).unwrap().as_str()).find(|a| &a[1] == k).map(|a| a[2].to_string())
+        };
+        match (&c[1], &c[2]) {
+            ("", "source") if source.is_empty() => source = c.get(4).unwrap().as_str().trim(),
+            ("", "class") => {
+                let file = attr("filename").unwrap_or_default();
+                let dir = if file.starts_with('/') { "" } else { source.trim_end_matches('/') };
+                let sep = if dir.is_empty() { "" } else { "/" };
+                out += &format!("SF:{dir}{sep}{file}\n");
+            }
+            ("/", "class") => out += "end_of_record\n",
+            ("", "line") => {
+                if let (Some(n), Some(h)) = (attr("number"), attr("hits")) {
+                    out += &format!("DA:{n},{h}\n");
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Imports an lcov or Cobertura report. In lcov `TN:` names the test file; `default_test` fills
+/// in where the report does not say.
+pub fn import_coverage(repo: &Repo, report: &str, default_test: Option<&str>) -> Result<usize> {
+    let xml = report.trim_start_matches('\u{feff}').trim_start().starts_with('<');
+    let lcov = if xml { cobertura_as_lcov(report) } else { report.to_string() };
     let mut store = Store::open(&repo.state_dir, &repo.repo_id)?;
     let known = store.hashes()?;
     let rel = |p: &str| -> Option<String> {

@@ -40,6 +40,11 @@ fn dispatch(w: &mut Walker, n: Node, outer: Node) {
         "class_declaration" | "abstract_class_declaration" => class(w, n, outer),
         "interface_declaration" => plain_def(w, n, outer, DefKind::Interface),
         "type_alias_declaration" => plain_def(w, n, outer, DefKind::Type),
+        "internal_module" | "module" => namespace(w, n, outer),
+        // `namespace A {}` without `export` is wrapped in a statement.
+        "expression_statement" if n.named_child(0).is_some_and(|c| c.kind() == "internal_module") => {
+            namespace(w, n.named_child(0).unwrap(), outer)
+        }
         "enum_declaration" => plain_def(w, n, outer, DefKind::Enum),
         "lexical_declaration" | "variable_declaration" => variables(w, n, outer),
         "arrow_function" | "function_expression" | "generator_function" | "method_definition" => {
@@ -161,6 +166,22 @@ fn plain_def(w: &mut Walker, n: Node, outer: Node, kind: DefKind) {
     scoped(w, id, |w| children(w, n));
 }
 
+fn namespace(w: &mut Walker, n: Node, outer: Node) {
+    let name = n.child_by_field_name("name");
+    let (Some(name), Some(body), false) = (name, n.child_by_field_name("body"), w.in_fn()) else {
+        children(w, n);
+        return;
+    };
+    if name.kind() == "string" {
+        children(w, body); // `declare module "x"` describes another file
+        return;
+    }
+    let id = w.def(outer, w.text(name), DefKind::Namespace, Some(body));
+    let old_class = w.class.take();
+    scoped(w, id, |w| children(w, body));
+    w.class = old_class;
+}
+
 fn class(w: &mut Walker, n: Node, outer: Node) {
     let name = field(w, n, "name");
     if w.in_fn() {
@@ -258,7 +279,7 @@ fn variables(w: &mut Walker, n: Node, outer: Node) {
         }
 
         let t = ty.and_then(|t| type_name(w, t)).or_else(|| value.and_then(|v| constructed(w, v)));
-        if w.in_fn() || w.scope.is_some() || name.kind() != "identifier" {
+        if w.in_fn() || (w.scope.is_some() && !w.in_namespace()) || name.kind() != "identifier" {
             bind_pattern(w, name, t);
             for x in [ty, value].into_iter().flatten() {
                 visit(w, x);

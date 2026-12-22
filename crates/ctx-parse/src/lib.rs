@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tree_sitter_language::LanguageFn;
 
 /// Bump whenever extraction changes, so that existing indexes are rebuilt.
-pub const FACTS_VERSION: u32 = 1;
+pub const FACTS_VERSION: u32 = 2;
 
 unsafe extern "C" {
     fn tree_sitter_python() -> *const ();
@@ -55,6 +55,8 @@ pub enum DefKind {
     Type,
     Enum,
     Var,
+    /// `namespace A { … }`: only holds other definitions.
+    Namespace,
     /// A `test("title", …)` / `it("title", …)` call.
     Test,
 }
@@ -71,6 +73,8 @@ pub struct Def {
     pub end: u32,
     /// Last line of the part worth showing when members are shown separately.
     pub head_end: u32,
+    /// First line that only runs when the definition is used, not when the file is loaded.
+    pub runs_from: u32,
     /// Hash over the whitespace-normalised signature.
     pub sig: String,
     /// Hash over the full text of the definition.
@@ -147,6 +151,16 @@ pub struct FileFacts {
     pub default_export: Option<String>,
     /// The parser hit syntax errors; facts may be incomplete.
     pub has_errors: bool,
+}
+
+impl FileFacts {
+    /// Visible as a plain name in the whole file: at the top level, or inside namespaces only.
+    pub fn is_module_level(&self, d: &Def) -> bool {
+        d.parent.is_none_or(|p| {
+            let p = &self.defs[p as usize];
+            p.kind == DefKind::Namespace && self.is_module_level(p)
+        })
+    }
 }
 
 pub fn count_lines(src: &str) -> u32 {

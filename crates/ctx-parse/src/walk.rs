@@ -65,7 +65,7 @@ impl<'a> Walker<'a> {
         let start = start_node.start_position().row as u32 + 1;
         let end = last_line(outer);
         let sig_end = match kind {
-            DefKind::Function | DefKind::Method | DefKind::Class => {
+            DefKind::Function | DefKind::Method | DefKind::Class | DefKind::Namespace => {
                 body.map_or(outer.end_byte(), |b| b.start_byte())
             }
             // For everything else the content is the contract.
@@ -81,6 +81,11 @@ impl<'a> Walker<'a> {
             Some(p) => format!("{}{}{}", self.facts.defs[p as usize].symbol, sep, name),
             None => name.to_string(),
         };
+        // Code before the body on its first line means the line belongs to the header.
+        let runs_from = body.map_or(end + 1, |b| {
+            let line = self.src[..b.start_byte()].rsplit('\n').next().unwrap_or("");
+            b.start_position().row as u32 + 1 + u32::from(!line.trim().is_empty())
+        });
         let body_text = &self.src[start_node.start_byte()..outer.end_byte()];
         self.facts.defs.push(Def {
             symbol,
@@ -89,11 +94,17 @@ impl<'a> Walker<'a> {
             start,
             end,
             head_end: end,
+            runs_from,
             sig: short_hash(&sig),
             body: short_hash(body_text),
             parent,
         });
         self.facts.defs.len() as u32 - 1
+    }
+
+    /// Directly inside a namespace, where declarations count like those of a module.
+    pub fn in_namespace(&self) -> bool {
+        self.scope.is_some_and(|s| self.facts.defs[s as usize].kind == DefKind::Namespace)
     }
 
     pub fn enter_fn(&mut self) {
@@ -222,7 +233,7 @@ impl<'a> Walker<'a> {
             self.facts
                 .defs
                 .iter()
-                .filter(|d| d.parent.is_none() && d.kind != DefKind::Test)
+                .filter(|d| self.facts.is_module_level(d) && d.kind != DefKind::Test)
                 .map(|d| d.name.as_str()),
         );
         let mut seen: BTreeSet<(Option<u32>, &str)> = BTreeSet::new();

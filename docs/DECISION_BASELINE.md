@@ -47,7 +47,8 @@ veralteter und veränderter Bündel, alle Verstoßarten des Gates sind durch Tes
    in zwei Namespaces fallen zusammen.
 4. Ein Test wird durch *eine* Kante verpflichtend. Der GIS-Fall ist behoben, wenn es einen besseren Test gibt, sonst
    nicht.
-5. Coverage-Daten werden nirgends gelesen, obwohl `EdgeKind::Covers` das im Kommentar behauptet.
+5. Coverage kommt nur als LCOV mit Testzuordnung hinein (`ctx index --coverage`), nicht als Cobertura-`coverage.xml`.
+   Kanten entstehen je Testdatei und nur, wenn eine Zeile im *Rumpf* einer Definition lief.
 6. Wird ein Test aus dem Bündel gelöscht, bemerkt das Gate ihn nicht: Fehlende Dateien fallen aus dem Testaufruf.
 7. Gibt der Stop-Hook auf, steht das nur in einer Meldung. Es gibt keinen abfragbaren Endzustand.
 
@@ -70,7 +71,7 @@ Der interaktive Standardmodus mit vertrautem Ordner ist hier nicht prüfbar, ohn
 
 ## Abweichungen zwischen Doku und Code
 
-- `graph.rs` verspricht Kanten „from coverage data“, es gibt keine (Fehler 5).
+- `ctx index --coverage` ist in keiner Doku beschrieben.
 - `FORMAT.md` nennt die Testreserve; dass Tests danach zusätzlich aus dem Rest aufgefüllt werden, steht dort nicht.
 - `adapters/claude`: „Der Agent ruft zuerst `ctx_seed` auf“ gilt nur im vertrauten Ordner.
 

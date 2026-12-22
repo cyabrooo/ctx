@@ -176,3 +176,29 @@ fn broken_and_deep_sources_do_not_panic() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn namespaces_enclose_their_members() {
+    let src = "export namespace Net {\n  const LIMIT = 3;\n  export namespace Http {\n    export class Client {\n      send() { return LIMIT; }\n    }\n  }\n  export function open() { return new Client(); }\n}\nnamespace Other {\n  export class Client {}\n}\ndeclare module 'x' {\n  export function y(): void;\n}\n";
+    let f = parse(Lang::TypeScript, src).unwrap();
+    assert!(!f.has_errors);
+    let names: Vec<(&str, DefKind)> = f.defs.iter().map(|d| (d.symbol.as_str(), d.kind)).collect();
+    assert_eq!(
+        names[..7],
+        [
+            ("Net", DefKind::Namespace),
+            ("Net.LIMIT", DefKind::Var),
+            ("Net.Http", DefKind::Namespace),
+            ("Net.Http.Client", DefKind::Class),
+            ("Net.Http.Client.send", DefKind::Method),
+            ("Net.open", DefKind::Function),
+            ("Other", DefKind::Namespace),
+        ]
+    );
+    let c = def(&f, "Net.Http.Client");
+    assert_eq!((c.start, c.end), (4, 6));
+    assert_eq!((def(&f, "Net").start, def(&f, "Net").head_end), (1, 1));
+    def(&f, "Other.Client");
+    // Members see each other without a prefix, as before.
+    assert!(has_ref(&f, "Net.open", RefKind::Call, "Client", Recv::None));
+}
