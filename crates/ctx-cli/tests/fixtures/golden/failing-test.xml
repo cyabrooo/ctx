@@ -1,4 +1,4 @@
-<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="1500" used="363" hash="blake3:ecf3a7ec2dff53c89e9d2af4d5dfa76faa4f2e7a655dd1def5fb581747503ddf">
+<ctx version="2" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="1500" used="389" hash="blake3:d4df1e360a0a5b0839cc0b79bce2d241fb1f2c3224b177a748b011e460958c57">
 <seeds>
   <seed why="failing test" conf="1.0">py/tests/test_core.py:4</seed>
 </seeds>
@@ -8,4 +8,7 @@
 <tests>
   <block path="py/tests/test_core.py" lines="1-13" why="seed: failing test; imports for test_total" conf="1.0"/>
 </tests>
+<required>
+  <test why="failing test">py/tests/test_core.py</test>
+</required>
 </ctx>

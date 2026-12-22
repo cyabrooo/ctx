@@ -796,7 +796,7 @@ fn coverage_edges(r: &Resolver, files: &[File], nodes: &[Node], cov: &[Coverage]
             }
         }
         let test = r.units[t as usize].base;
-        out.extend(hit.into_iter().map(|n| edge(test, Some(n), EdgeKind::Covers, EXACT, 1, "coverage")));
+        out.extend(hit.into_iter().map(|n| edge(test, Some(n), EdgeKind::Covers, EXACT, 1, COVERAGE)));
     }
     out
 }

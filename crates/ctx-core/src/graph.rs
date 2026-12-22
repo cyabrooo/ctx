@@ -69,6 +69,9 @@ impl From<ctx_parse::DefKind> for NodeKind {
     }
 }
 
+/// Note of a [`EdgeKind::Covers`] edge that was measured, not guessed from file names.
+pub const COVERAGE: &str = "coverage";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EdgeKind {
     Call,
@@ -178,6 +181,14 @@ impl Graph {
 
     pub fn path(&self, node: u32) -> &str {
         &self.files[self.nodes[node as usize].file as usize].path
+    }
+
+    /// Symbol, or the file name of a module.
+    pub fn label(&self, node: u32) -> String {
+        match self.nodes[node as usize].kind {
+            NodeKind::Module => self.path(node).rsplit('/').next().unwrap_or("").to_string(),
+            _ => self.nodes[node as usize].symbol.clone(),
+        }
     }
 
     pub fn is_test(&self, node: u32) -> bool {

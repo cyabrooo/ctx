@@ -7,6 +7,7 @@
 use crate::bundle::*;
 use crate::expand::Reached;
 use crate::graph::*;
+use crate::links::Link;
 use crate::memory;
 use crate::seeds::Seeds;
 use crate::tokens::{self, BYTES_PER_TOKEN};
@@ -32,6 +33,11 @@ const MERGE_GAP: u32 = 2;
 /// Root element and section tags, generously rounded.
 const FRAME: usize = 420;
 const MAX_DOUBTS: usize = 12;
+/// Linked test files the gate runs, the cases watched in each, and files with one signal that
+/// are named.
+const MAX_REQUIRED: usize = 6;
+const MAX_CASES: usize = 8;
+const MAX_OPTIONAL: usize = 3;
 
 #[derive(Debug)]
 pub struct BudgetTooSmall {
@@ -263,6 +269,7 @@ pub struct Selection {
     pub seeds: Vec<SeedRef>,
     pub blocks: Vec<Block>,
     pub tests: Vec<Block>,
+    pub required: Vec<Required>,
     pub invariants: Vec<Inv>,
     pub memory: Vec<Inv>,
     pub uncertainty: Vec<Doubt>,
@@ -275,7 +282,6 @@ pub fn allocate(
     reached: &[Reached],
     notes: &[memory::Note],
     budget: u32,
-    with_bodies: bool,
 ) -> Result<Selection> {
     let total = budget as usize * BYTES_PER_TOKEN;
     // The expansion reserve is never spent here; it belongs to `ctx expand`.
@@ -299,9 +305,12 @@ pub fn allocate(
         })
         .collect();
     fixed += seed_refs.iter().map(|s| render_seed(s).len()).sum::<usize>();
+    let (required, optional) = tests_of(g, seeds);
+    fixed += required.iter().map(|r| render_required(r).len()).sum::<usize>();
     // What the request itself leaves open is always reported.
     let mut doubts: Vec<Doubt> =
         seeds.unclear.iter().take(5).map(|w| Doubt { why: w.clone(), conf: DYNAMIC }).collect();
+    doubts.extend(optional);
     fixed += doubts.iter().map(|d| render_doubt(d).len()).sum::<usize>();
     // Room for the closing "n more" line, so that omissions are never silent.
     fixed += render_doubt(&more(usize::MAX)).len();
@@ -310,7 +319,7 @@ pub fn allocate(
     for r in reached.iter().filter(|r| r.is_seed) {
         if !needs_body(g, r) {
             layout.add(&items(g, r), usize::MAX);
-        } else if with_bodies {
+        } else if !seeds.no_body {
             layout.add(&seed_body(g, r), usize::MAX);
         }
     }
@@ -464,7 +473,62 @@ pub fn allocate(
     }
 
     let (blocks, tests) = layout.blocks();
-    Ok(Selection { seeds: seed_refs, blocks, tests, invariants, memory, uncertainty: doubts })
+    Ok(Selection { seeds: seed_refs, blocks, tests, required, invariants, memory, uncertainty: doubts })
+}
+
+/// What the gate has to run, and what one signal alone suggests.
+fn tests_of(g: &Graph, seeds: &Seeds) -> (Vec<Required>, Vec<Doubt>) {
+    let mut files: BTreeMap<&str, Required> = BTreeMap::new();
+    let mut add = |node: u32, why: String| {
+        let path = g.path(node);
+        let r = files.entry(path).or_insert_with(|| Required { path: path.into(), why, symbols: Vec::new() });
+        let symbol = &g.nodes[node as usize].symbol;
+        if g.nodes[node as usize].kind != NodeKind::Module && !r.symbols.contains(symbol) {
+            r.symbols.push(symbol.clone());
+        }
+    };
+    for s in seeds.seeds.iter().filter(|s| g.is_test(s.node)) {
+        add(s.node, s.why.clone());
+    }
+    let two: Vec<&Link> = seeds.links.iter().filter(|l| l.required()).collect();
+    let mut chosen: BTreeMap<&str, usize> = BTreeMap::new();
+    for l in &two {
+        let path = g.path(l.test);
+        if chosen.len() < MAX_REQUIRED || chosen.contains_key(path) {
+            let n = chosen.entry(path).or_default();
+            *n += 1;
+            if *n <= MAX_CASES {
+                add(l.test, format!("{}: {}", g.label(l.seed), l.signals()));
+            }
+        }
+    }
+    let mut left: BTreeSet<&str> = two.iter().map(|l| g.path(l.test)).collect();
+    left.retain(|p| !files.contains_key(p));
+    let mut doubts = Vec::new();
+    if !left.is_empty() {
+        let why = format!("{} more test files are linked to the seeds and not required", left.len());
+        doubts.push(Doubt { why, conf: RESOLVED });
+    }
+    // One line per file. A name or a measured run says more than an import.
+    let mut seen = BTreeSet::new();
+    let mut single: Vec<&Link> = seeds.links.iter().filter(|l| !l.required()).collect();
+    single.sort_by_key(|l| !l.name && !l.coverage);
+    for l in single {
+        let path = g.path(l.test);
+        if !files.contains_key(path)
+            && !left.contains(path)
+            && seen.insert(path)
+            && seen.len() <= MAX_OPTIONAL
+        {
+            let why = format!("{path} may cover {}, {} only: not required", g.label(l.seed), l.signals());
+            doubts.push(Doubt { why, conf: DERIVED });
+        }
+    }
+    if let Some(n) = seen.len().checked_sub(MAX_OPTIONAL + 1) {
+        let why = format!("{} more test files may cover the seeds, one signal each: not required", n + 1);
+        doubts.push(Doubt { why, conf: DERIVED });
+    }
+    (files.into_values().collect(), doubts)
 }
 
 fn more(n: usize) -> Doubt {

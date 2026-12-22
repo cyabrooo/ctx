@@ -64,7 +64,7 @@ fn stop(s: &Sandbox, again: bool) -> Option<Value> {
 fn mcp_session_from_seed_to_green() {
     let s = ready();
     let r = mcp(&s, &[("ctx_seed", json!({"task": TASK}))]);
-    assert!(!r[0].1 && r[0].0.starts_with("<ctx version=\"1\""), "{}", r[0].0);
+    assert!(!r[0].1 && r[0].0.starts_with("<ctx version=\"2\""), "{}", r[0].0);
     assert_eq!(r[0].0, s.ctx(0, &["show"]), "MCP and command line give the same bundle");
 
     let old = s.read("lib/backoff.ts");

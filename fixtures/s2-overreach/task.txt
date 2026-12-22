@@ -1,0 +1,1 @@
+Points south of the equator land in the north, see src/gis/transform.py:41.

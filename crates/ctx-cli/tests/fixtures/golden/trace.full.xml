@@ -1,4 +1,4 @@
-<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="1156" hash="blake3:76657f6bf003851cc30faef1f25b805707a934a6ec2777a510353306f06f6ae0">
+<ctx version="2" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="1188" hash="blake3:0919fb5ec9a764a4c043464ad867952a71ca162ab31656fc8022948163696a20">
 <seeds>
   <seed why="traceback frame 1" conf="1.0">lib/backoff.ts:24</seed>
   <seed why="traceback frame 2" conf="1.0">billing/retry.ts:12</seed>
@@ -87,7 +87,7 @@ export function sleep(ms: number): Promise<void> {
 ]]></block>
 </blocks>
 <tests>
-  <block path="billing/retry.test.ts" lines="1-12" why="covers RetryPolicy.charge; covers chargeAll" conf="0.7"><![CDATA[
+  <block path="billing/retry.test.ts" lines="1-12" why="covers RetryPolicy.charge (import+name)" conf="0.7"><![CDATA[
 import { chargeAll, RetryPolicy } from "./retry";
 
 describe("RetryPolicy", () => {
@@ -102,6 +102,9 @@ it("charges all", async () => {
 });
 ]]></block>
 </tests>
+<required>
+  <test why="RetryPolicy.charge: import+name">billing/retry.test.ts</test>
+</required>
 <invariants>
   <inv id="I-3" fp="sha1:231c43feec01e32e003282f2c6d9b92d29e9ae21" at="lib/backoff.ts#withBackoff">withBackoff nie mit factor&lt;1 aufrufen</inv>
 </invariants>

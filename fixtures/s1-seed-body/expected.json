@@ -55,7 +55,7 @@
         "500"
       ],
       "exit": 3,
-      "stderr": "ctx: the seeds need their complete definitions: src/router/pattern.ts#Routing.PatternRouter (522 tokens): budget of 500 tokens cannot hold the required code; minimum budget: 884"
+      "stderr": "ctx: the seeds need their complete definitions: src/router/pattern.ts#Routing.PatternRouter (522 tokens): budget of 500 tokens cannot hold the required code; minimum budget: 917"
     },
     "no-seed-body": {
       "args": [

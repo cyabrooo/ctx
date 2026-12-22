@@ -1,10 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "commit": "e0c763a747395387481e93a96561dd76840a5c1f",
   "state": "draft",
   "budget": 12000,
   "used": 689,
-  "hash": "blake3:86e764f7e809a696b60e1eb93c40df968e15e35f6504ad07d89da981e1a52508",
+  "hash": "blake3:476c7180a77794ae0e28f5a3bd4b3f9127198b259d41ba7ec9fe0193c645a61a",
   "seeds": [
     {
       "path": "billing/queue.ts",
@@ -40,6 +40,7 @@
     }
   ],
   "tests": [],
+  "required": [],
   "invariants": [],
   "uncertainty": [
     {

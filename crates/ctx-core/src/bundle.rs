@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const XML: &str = ".ctx/current.xml";
 pub const JSON: &str = ".ctx/current.json";
 /// Fingerprint of a path that does not exist.
@@ -62,6 +62,16 @@ pub struct Doubt {
     pub conf: Conf,
 }
 
+/// A test file the gate runs. The reason is recorded so that everybody can check it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Required {
+    pub path: String,
+    /// `failing test`, or the seed and the signals that link the file to it.
+    pub why: String,
+    /// The cases that were linked. They must still exist in the end.
+    pub symbols: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Expansion {
     pub reason: String,
@@ -80,6 +90,8 @@ pub struct Bundle {
     pub seeds: Vec<SeedRef>,
     pub blocks: Vec<Block>,
     pub tests: Vec<Block>,
+    /// Sorted by path.
+    pub required: Vec<Required>,
     pub invariants: Vec<Inv>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memory: Vec<Inv>,
@@ -167,6 +179,10 @@ pub fn render_doubt(d: &Doubt) -> String {
     format!("  <item why=\"{}\" conf=\"{}\"/>\n", attr(&d.why), conf_str(d.conf))
 }
 
+pub fn render_required(r: &Required) -> String {
+    format!("  <test why=\"{}\">{}</test>\n", attr(&r.why), text(&r.path))
+}
+
 pub fn render_seed(s: &SeedRef) -> String {
     format!(
         "  <seed why=\"{}\" conf=\"{}\">{}:{}</seed>\n",
@@ -197,6 +213,7 @@ impl Bundle {
         section("seeds", self.seeds.iter().map(render_seed).collect());
         section("blocks", self.blocks.iter().map(|b| b.render(src)).collect());
         section("tests", self.tests.iter().map(|b| b.render(src)).collect());
+        section("required", self.required.iter().map(render_required).collect());
         section("invariants", self.invariants.iter().map(|i| render_inv("inv", i)).collect());
         section("memory", self.memory.iter().map(|i| render_inv("note", i)).collect());
         section("uncertainty", self.uncertainty.iter().map(render_doubt).collect());

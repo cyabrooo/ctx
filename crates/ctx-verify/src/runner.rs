@@ -31,9 +31,8 @@ pub fn run(repo: &Repo, c: &Config, b: &Bundle, changed: &BTreeSet<String>) -> R
         return Ok(None);
     }
     let files: BTreeSet<&str> = b
-        .tests
+        .required
         .iter()
-        .filter(|t| !t.is_planned())
         .map(|t| t.path.as_str())
         .chain(changed.iter().map(String::as_str).filter(|p| is_test_path(p)))
         .filter(|p| is_suite(p) && repo.root.join(p).is_file())

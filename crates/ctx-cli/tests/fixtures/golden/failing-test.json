@@ -1,10 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "commit": "e0c763a747395387481e93a96561dd76840a5c1f",
   "state": "final",
   "budget": 1500,
-  "used": 363,
-  "hash": "blake3:ecf3a7ec2dff53c89e9d2af4d5dfa76faa4f2e7a655dd1def5fb581747503ddf",
+  "used": 389,
+  "hash": "blake3:d4df1e360a0a5b0839cc0b79bce2d241fb1f2c3224b177a748b011e460958c57",
   "seeds": [
     {
       "path": "py/tests/test_core.py",
@@ -32,6 +32,15 @@
       "why": "seed: failing test; imports for test_total",
       "conf": 1000,
       "fp": "4cf87f79809f3f8632221db65f3f21bc"
+    }
+  ],
+  "required": [
+    {
+      "path": "py/tests/test_core.py",
+      "why": "failing test",
+      "symbols": [
+        "test_total"
+      ]
     }
   ],
   "invariants": [],

@@ -9,6 +9,7 @@ pub mod expand;
 pub mod git;
 pub mod graph;
 pub mod index;
+pub mod links;
 pub mod log;
 pub mod memory;
 pub mod ops;

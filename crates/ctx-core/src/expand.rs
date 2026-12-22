@@ -1,16 +1,15 @@
 //! Best-first walk from the seeds. Every edge has a price; hubs are more expensive.
 
 use crate::graph::*;
+use crate::links::Link;
 use crate::seeds::{Seed, Seeds, W_B, W_R};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 const MAX_DEPTH: u32 = 3;
 /// A neighbour must keep this share of the best seed's score. A bundle is meant to be small,
 /// not to be filled up.
 const MIN_SHARE_PERCENT: u64 = 20;
-/// Tests found by name only, for seeds nothing else covers.
-const MAX_NAMED_TESTS: usize = 3;
 /// Covering tests in one bundle. A few show how the code is used, more only repeat it.
 const MAX_TESTS: usize = 6;
 const MAX_REACHED: usize = 600;
@@ -48,7 +47,6 @@ pub fn reach(g: &Graph, s: &Seeds) -> Vec<Reached> {
     }
 
     let floor = best.values().map(|r| r.score).max().unwrap_or(0) * MIN_SHARE_PERCENT / 100;
-    named_tests(g, s, &mut best, &mut heap);
 
     let mut done: Vec<u32> = Vec::new();
     let mut closed = vec![false; g.nodes.len()];
@@ -73,11 +71,6 @@ pub fn reach(g: &Graph, s: &Seeds) -> Vec<Reached> {
                 e.conf >= DERIVED && g.is_test(e.src) && best.get(&e.src).is_some_and(|b| b.is_seed)
             });
         for (next, factor, conf, why) in neighbours(g, node, cur.is_seed, suspect) {
-            // Only tests that reach a seed help: directly, or through one of its callers.
-            let near = cur.is_seed || (cur.depth == 1 && cur.why.starts_with("caller of"));
-            if g.is_test(next) && !g.is_test(node) && !near {
-                continue;
-            }
             let new = score * factor / 1000 * conf as u64 / 1000;
             if closed[next as usize] || new < floor.max(1) || best.get(&next).is_some_and(|b| b.score >= new)
             {
@@ -112,72 +105,41 @@ pub fn reach(g: &Graph, s: &Seeds) -> Vec<Reached> {
         }
     }
     out.sort_by_key(|r| (Reverse(r.score), r.node));
-    // A test linked by nothing but a name may have nothing to do with the seeds, and the
-    // gate would run it all the same. It only counts where nothing better covers them.
-    let covering = |r: &Reached| !r.is_seed && g.is_test(r.node) && r.why.starts_with("cover");
-    let solid = out.iter().any(|r| r.conf >= RESOLVED && (covering(r) || (r.is_seed && g.is_test(r.node))));
-    let mut tests = 0;
-    out.retain(|r| {
-        let extra = covering(r);
-        if extra && solid && r.conf < RESOLVED {
-            return false;
-        }
-        tests += usize::from(extra);
-        !extra || tests <= MAX_TESTS
-    });
-    out
-}
-
-/// Static analysis often cannot see that `model.objects.bulk_create()` in a test reaches
-/// `QuerySet.bulk_create`. The name of the test usually tells.
-fn named_tests(
-    g: &Graph,
-    s: &Seeds,
-    best: &mut HashMap<u32, Reached>,
-    heap: &mut BinaryHeap<(u64, Reverse<u32>)>,
-) {
-    for seed in s.seeds.iter().filter(|x| !g.is_test(x.node)) {
-        let n = &g.nodes[seed.node as usize];
-        let covered = g.in_edges(seed.node).any(|e| g.is_test(e.src) && e.conf >= MIN_INCLUDE);
-        let key = normal(n.name());
-        if covered || n.kind == NodeKind::Module || key.len() < 5 {
-            continue;
-        }
-        let mut hits: Vec<u32> = (0..g.nodes.len() as u32)
-            .filter(|&t| {
-                let x = &g.nodes[t as usize];
-                let is_case =
-                    x.kind == NodeKind::Test || (x.kind.is_callable() && x.name().starts_with("test"));
-                is_case && g.is_test(t) && normal(x.name()).contains(&key)
-            })
-            .collect();
-        hits.sort_by_key(|&t| (g.nodes[t as usize].symbol.len(), t));
-        for t in hits.into_iter().take(MAX_NAMED_TESTS).filter(|t| !best.contains_key(t)).collect::<Vec<_>>()
-        {
-            let score = seed.signals.score() / 2;
-            heap.push((score, Reverse(t)));
-            let why = format!("covers {} by name", n.symbol);
-            best.insert(
-                t,
-                Reached { node: t, score, conf: DERIVED, depth: 1, why, line: None, is_seed: false },
-            );
-        }
+    // Tests come by evidence of their own, not because an edge happens to lead there.
+    let score: HashMap<u32, u64> = s.seeds.iter().map(|x| (x.node, x.signals.score().max(1))).collect();
+    let known: HashSet<u32> = out.iter().map(|r| r.node).collect();
+    let mut cases: HashMap<u32, u64> = HashMap::new();
+    for l in s.links.iter().filter(|l| l.required()) {
+        *cases.entry(l.seed).or_default() += 1;
     }
-}
-
-fn normal(s: &str) -> String {
-    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    // The same rules as for every other neighbour: one of many tells less, weak ones stay out.
+    let rate = |l: &Link| {
+        let damp = 4 + cases[&l.seed].ilog2() as u64;
+        score[&l.seed] * (3600 / damp) / 1000 * l.conf as u64 / 1000
+    };
+    let covering = s
+        .links
+        .iter()
+        .filter(|l| l.required() && l.telling() && !known.contains(&l.test) && rate(l) >= floor)
+        .take(MAX_TESTS);
+    out.extend(covering.map(|l| Reached {
+        node: l.test,
+        score: rate(l),
+        conf: l.conf,
+        depth: 1,
+        why: format!("covers {} ({})", g.label(l.seed), l.signals()),
+        line: None,
+        is_seed: false,
+    }));
+    out.sort_by_key(|r| (Reverse(r.score), r.node));
+    out
 }
 
 /// `(node, factor in thousandths, confidence, provenance)`
 fn neighbours(g: &Graph, node: u32, is_seed: bool, suspect: bool) -> Vec<(u32, u64, Conf, String)> {
     let mut out = Vec::new();
     let me = &g.nodes[node as usize];
-    let label = |n: u32| match g.nodes[n as usize].kind {
-        NodeKind::Module => g.path(n).rsplit('/').next().unwrap_or("").to_string(),
-        _ => g.nodes[n as usize].symbol.clone(),
-    };
-    let name = label(node);
+    let name = g.label(node);
 
     for e in g.out_edges(node) {
         let Some(d) = e.dst.filter(|_| e.conf >= MIN_INCLUDE) else { continue };
@@ -186,8 +148,7 @@ fn neighbours(g: &Graph, node: u32, is_seed: bool, suspect: bool) -> Vec<(u32, u
             EdgeKind::Use => (450, "used by"),
             EdgeKind::Inherit => (600, "base of"),
             EdgeKind::Import => (120, "imported by"),
-            EdgeKind::Covers => (700, "covered by"),
-            EdgeKind::Dynamic => continue,
+            EdgeKind::Covers | EdgeKind::Dynamic => continue,
         };
         // Infrastructure that everything uses explains nothing about this task.
         let users = g.in_edges(d).count().max(1).ilog2() as u64;
@@ -198,22 +159,16 @@ fn neighbours(g: &Graph, node: u32, is_seed: bool, suspect: bool) -> Vec<(u32, u
     // Popular code tells less about each of its users.
     let degree = g.in_edges(node).filter(|e| !g.is_test(e.src)).count() as u64;
     let damp = 2 + degree.max(1).ilog2() as u64;
-    let test_degree = g.in_edges(node).filter(|e| g.is_test(e.src)).count() as u64;
-    let test_damp = 4 + test_degree.max(1).ilog2() as u64;
-    for e in g.in_edges(node).filter(|e| e.conf >= MIN_INCLUDE) {
-        let test = g.is_test(e.src);
-        let (factor, role) = match (e.kind, test) {
-            (EdgeKind::Dynamic, _) => continue,
-            (EdgeKind::Import, true) => (300, "covers"),
-            (_, true) => (900, "covers"),
-            (EdgeKind::Call, _) => (500, "caller of"),
-            (EdgeKind::Use, _) => (350, "user of"),
-            (EdgeKind::Inherit, _) => (450, "subclass of"),
-            (EdgeKind::Import, _) => (100, "importer of"),
-            (EdgeKind::Covers, _) => (700, "covers"),
+    // Tests are not reached this way, see `links`.
+    for e in g.in_edges(node).filter(|e| e.conf >= MIN_INCLUDE && !g.is_test(e.src)) {
+        let (factor, role) = match e.kind {
+            EdgeKind::Dynamic | EdgeKind::Covers => continue,
+            EdgeKind::Call => (500, "caller of"),
+            EdgeKind::Use => (350, "user of"),
+            EdgeKind::Inherit => (450, "subclass of"),
+            EdgeKind::Import => (100, "importer of"),
         };
-        let factor = if test { factor * 4 / test_damp } else { factor * 2 / damp };
-        out.push((e.src, factor, e.conf, format!("{role} {name}")));
+        out.push((e.src, factor * 2 / damp, e.conf, format!("{role} {name}")));
     }
 
     // Containment is not an edge but still context: class header, imports of the file.

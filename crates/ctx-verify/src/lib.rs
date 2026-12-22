@@ -34,6 +34,8 @@ pub enum Kind {
     /// Code that depends on a changed contract was neither read nor updated.
     IgnoredRelevance,
     InvariantTouched,
+    /// A test the bundle requires is gone, so its silence proves nothing.
+    RequiredTestRemoved,
     TestsFailed,
     /// No test command, so nothing proves the change.
     TestsMissing,
@@ -135,6 +137,7 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
         let old = index::graph_at(repo, &base, &changed)?;
         relevance(&bundle, &old, &new, &changed, &mut r);
         invariants(repo, &bundle, &old, &new, &changed, &mut r)?;
+        required_tests(&bundle, &new, &changed, &mut r);
     }
     foreign_access(repo, &mut r);
 
@@ -323,6 +326,27 @@ fn relevance(b: &Bundle, old: &Graph, new: &Graph, changed: &BTreeSet<String>, r
             "changed code with an unchanged signature is also used outside the bundle: {}{more}",
             list.join(", ")
         ));
+    }
+}
+
+fn required_tests(b: &Bundle, new: &Graph, changed: &BTreeSet<String>, r: &mut Report) {
+    for t in b.required.iter().filter(|t| changed.contains(&t.path)) {
+        let file = new.file(&t.path);
+        let gone: Vec<&str> = match file {
+            None => vec!["the file"],
+            Some(f) => {
+                let missing = t.symbols.iter().filter(|s| new.find_symbol(f, s).is_none());
+                missing.map(String::as_str).collect()
+            }
+        };
+        if !gone.is_empty() {
+            r.violations.push(Violation {
+                kind: Kind::RequiredTestRemoved,
+                path: t.path.clone(),
+                detail: format!("{} was removed, but is required ({})", gone.join(", "), t.why),
+                fix: "restore it under the same name; other tests may be added".into(),
+            });
+        }
     }
 }
 

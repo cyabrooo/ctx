@@ -1,0 +1,96 @@
+{
+  "origin": "django-9e2e5a31",
+  "coverage": [
+    {
+      "report": "coverage.xml",
+      "test": "tests/gis/test_reproject_command.py"
+    },
+    {
+      "report": "coverage-box.xml",
+      "test": "tests/gis/test_transform_box.py"
+    }
+  ],
+  "runs": {
+    "bundle": {
+      "args": [
+        "--budget",
+        "40000"
+      ],
+      "exit": 0,
+      "seeds": [
+        "src/gis/transform.py#reproject",
+        "src/gis/transform.py#<module>"
+      ],
+      "definitions": [
+        "src/gis/transform.py:32-48"
+      ],
+      "blocks": [
+        "src/gis/transform.py:1-10",
+        "src/gis/transform.py:32-48"
+      ],
+      "tests": [
+        "tests/gis/test_reproject_command.py:1-9",
+        "tests/gis/test_transform.py:1-16"
+      ],
+      "required": [
+        {
+          "path": "tests/gis/test_reproject_command.py",
+          "why": "reproject: coverage+name",
+          "symbols": [
+            "test_reproject_command_reads_stdin"
+          ]
+        },
+        {
+          "path": "tests/gis/test_transform.py",
+          "why": "reproject: import+name",
+          "symbols": [
+            "test_reproject_there_and_back",
+            "test_unknown_system"
+          ]
+        }
+      ],
+      "uncertainty": [
+        "tests/db/test_transform_rows.py may cover reproject, name only: not required (400)",
+        "tests/gis/test_transform_box.py may cover reproject, name only: not required (400)",
+        "tests/gis/test_layers.py may cover transform.py, import only: not required (400)"
+      ],
+      "free_percent_min": 85
+    }
+  },
+  "gate": {
+    "untouched": {
+      "exit": 0,
+      "violations": []
+    },
+    "required-file-removed": {
+      "remove": [
+        "tests/gis/test_reproject_command.py"
+      ],
+      "exit": 1,
+      "violations": [
+        "required_test_removed tests/gis/test_reproject_command.py: the file was removed, but is required (reproject: coverage+name)"
+      ]
+    },
+    "required-case-removed": {
+      "replace": {
+        "tests/gis/test_transform.py": [
+          "def test_reproject_there_and_back",
+          "def check_there_and_back"
+        ]
+      },
+      "exit": 1,
+      "violations": [
+        "required_test_removed tests/gis/test_transform.py: test_reproject_there_and_back was removed, but is required (reproject: import+name)"
+      ]
+    },
+    "optional-file-removed": {
+      "remove": [
+        "tests/db/test_transform_rows.py"
+      ],
+      "exit": 1,
+      "violations": [
+        "outside_bundle tests/db/test_transform_rows.py: changed, but not part of the bundle"
+      ]
+    }
+  }
+}

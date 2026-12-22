@@ -14,3 +14,30 @@ Einwand mit Begründung und was hier tatsächlich gemacht wird.
   Ein Bündel ohne Rumpf entsteht nie.
 - **Preis:** Eine sehr große Klasse als Seed sprengt das Standardbudget. Auf dem Dev-Satz kam das in 20 Aufgaben nicht
   vor.
+
+## E2: Coverage sagt nicht, welcher Test lief (S2)
+
+- **Vorgabe:** Coverage plus Namensnähe macht einen Test verpflichtend, geprüft mit einer `coverage.xml`.
+- **Einwand:** Cobertura nennt nur, *dass* eine Zeile lief, nicht durch welchen Test. Aus dem Bericht eines ganzen
+  Testlaufs folgt für jeden namensähnlichen Test „Coverage + Name“, und der GIS-Fehler wäre wieder da.
+- **Umsetzung:** Ein Bericht gehört zu genau einer Testdatei, `ctx index --coverage coverage.xml --coverage-test DATEI`.
+  Ohne diese Angabe wird Cobertura abgelehnt. Gezählt wird je Definition und nur, wenn eine Zeile im Rumpf lief:
+  Die `def`-Zeile läuft schon beim Import.
+- **Folge:** Ohne eigens erzeugte Berichte je Testdatei gibt es in der Praxis nur Import + Name. In den
+  Benchmark-Repositories liegt keine Coverage vor, der Benchmark misst diesen Weg also nicht.
+
+## E3: Import ohne Namensbezug (S2, Fall D)
+
+- **Vorgabe:** Nicht verpflichtend.
+- **Einwand:** So fallen echte Tests weg, deren Titel ein Verhalten beschreiben statt eines Namens.
+- **Umsetzung:** Wie vorgegeben, aber nicht still. Bis zu drei solche Dateien stehen mit Vertrauen 0.4 unter
+  `<uncertainty>`, der Rest wird gezählt. Fehlschlagende Tests aus der Aufgabe sind immer verpflichtend. Sie sind kein
+  Rückschluss, sondern die Aufgabe selbst.
+
+## E4: Verpflichtend heißt nicht abgedruckt (S2, S3)
+
+- Das Gate braucht die Testdatei, der Agent braucht ihren Text nur, wenn sie etwas über den Seed zeigt. Deshalb steht
+  die Pflichtliste getrennt unter `<required>`. Als Code erscheinen nur Testfälle, die den Seed berühren, abdecken oder
+  nach ihm benannt sind.
+- Höchstens sechs verknüpfte Testdateien sind Pflicht, sonst liefe bei viel benutzten Klassen die halbe Suite. Weitere
+  werden gezählt, nicht verschwiegen.

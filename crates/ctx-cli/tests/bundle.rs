@@ -325,10 +325,10 @@ fn unknown_tasks_are_refused_with_a_hint() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("stack trace"));
 }
 
-/// A test that shares nothing but a name with the seed is noise as soon as a real one is known,
-/// and expensive noise: the gate runs every test of the bundle.
+/// A test that shares nothing but a name with the seed may have nothing to do with it, and the
+/// gate runs what is required.
 #[test]
-fn tests_linked_by_name_only_step_aside_for_better_ones() {
+fn a_test_needs_two_signals_to_be_required() {
     let lib = "class Query:\n    def contains(self, obj):\n        return obj in self.rows\n";
     let far = "class GeomTests:\n    def test_contains(self):\n        assert make().contains(1)\n";
     let pad = "# filler\n".repeat(60);
@@ -336,14 +336,20 @@ fn tests_linked_by_name_only_step_aside_for_better_ones() {
         ("app/query.py", &format!("{lib}{pad}")),
         ("tests/test_geom.py", &format!("{far}{pad}")),
     ]);
-    let build = ["build", "--path", "app/query.py#Query.contains"];
-    assert!(s.ctx(0, &build).contains("tests/test_geom.py"), "better than nothing");
+    let args = ["--path", "app/query.py#Query.contains"];
+    let b = build(&s, &args);
+    assert!(paths(&b, "tests").is_empty() && paths(&b, "required").is_empty());
+    let hint = &b["uncertainty"][0];
+    assert_eq!(hint["why"], "tests/test_geom.py may cover Query.contains, name only: not required");
+    assert_eq!(hint["conf"], 400);
 
     let near = "from app.query import Query\n\n\ndef test_member():\n    q = Query()\n    assert not q.contains(1)\n";
     s.write("tests/test_query.py", &format!("{near}{pad}"));
     s.commit("a real test");
-    let b = s.ctx(0, &build);
-    assert!(b.contains("tests/test_query.py") && !b.contains("tests/test_geom.py"), "{b}");
+    let b = build(&s, &args);
+    for k in ["tests", "required"] {
+        assert_eq!(paths(&b, k), ["tests/test_query.py"], "{k}");
+    }
 }
 
 #[test]

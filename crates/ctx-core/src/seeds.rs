@@ -5,6 +5,7 @@
 
 use crate::git::Repo;
 use crate::graph::*;
+use crate::links::{self, Link};
 use crate::traceback;
 use regex::Regex;
 use std::cmp::Reverse;
@@ -72,6 +73,9 @@ pub struct Seeds {
     pub unclear: Vec<String>,
     /// B and R per file, as weighted scores.
     pub file_boost: HashMap<u32, (u64, u64)>,
+    /// Tests with at least one signal for a seed, best first.
+    pub links: Vec<Link>,
+    pub no_body: bool,
 }
 
 #[derive(Default)]
@@ -264,6 +268,8 @@ pub fn collect(repo: &Repo, g: &Graph, req: &Request) -> Seeds {
     seeds.sort_by_key(|s| (Reverse(s.signals.score()), s.node));
     out.seeds = seeds;
     out.unclear.dedup();
+    out.links = links::find(g, &out);
+    out.no_body = req.no_seed_body;
     out
 }
 

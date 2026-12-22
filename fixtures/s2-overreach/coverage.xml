@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<!-- Written by hand for this fixture, not by a tool. -->
+<coverage version="7.6" line-rate="0" branch-rate="0" complexity="0">
+  <sources>
+    <source></source>
+  </sources>
+  <packages>
+    <package name="." line-rate="0" branch-rate="0" complexity="0">
+      <classes>
+        <class name="transform.py" filename="packages/image/image/transform.py" line-rate="0" branch-rate="0" complexity="0">
+          <methods/>
+          <lines>
+            <line number="4" hits="1"/>
+            <line number="5" hits="1"/>
+            <line number="6" hits="1"/>
+            <line number="7" hits="0"/>
+            <line number="8" hits="1"/>
+            <line number="9" hits="1"/>
+            <line number="10" hits="0"/>
+            <line number="11" hits="0"/>
+            <line number="12" hits="1"/>
+            <line number="15" hits="1"/>
+            <line number="16" hits="1"/>
+            <line number="17" hits="1"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

@@ -1,4 +1,4 @@
-# Bündelformat, Version 1
+# Bündelformat, Version 2
 
 `ctx build` schreibt zwei Dateien nach `.ctx/`:
 
@@ -13,7 +13,7 @@ als CDATA. Das ist der Text, den ein Agent liest, und auf ihn bezieht sich das B
 ## XML
 
 ```xml
-<ctx version="1" commit="…40 Hex…" budget="12000" used="1153" hash="blake3:…">
+<ctx version="2" commit="…40 Hex…" budget="12000" used="1153" hash="blake3:…">
 <seeds>
   <seed why="traceback frame 1" conf="1.0">lib/backoff.ts:24</seed>
 </seeds>
@@ -21,8 +21,11 @@ als CDATA. Das ist der Text, den ein Agent liest, und auf ihn bezieht sich das B
   <block path="lib/backoff.ts" lines="1-32" why="seed: traceback frame 1" conf="1.0"/>
 </blocks>
 <tests>
-  <block path="billing/retry.test.ts" lines="1-12" why="covers chargeAll" conf="0.7"/>
+  <block path="billing/retry.test.ts" lines="1-12" why="covers chargeAll (import+name)" conf="0.7"/>
 </tests>
+<required>
+  <test why="chargeAll: import+name">billing/retry.test.ts</test>
+</required>
 <invariants>
   <inv id="I-3" fp="sha1:…" at="lib/backoff.ts#withBackoff">withBackoff nie mit factor&lt;1 aufrufen</inv>
 </invariants>
@@ -76,9 +79,29 @@ der Klassen und Namespaces, in denen er liegt. Passt das nicht ins Budget, brich
 die Größen. Fehlt ein Rumpf aus einem anderen Grund, endet er mit Exit-Code 2 und „definition body missing“.
 Ausgenommen sind Module (sie haben keinen Rumpf) und fehlschlagende Tests.
 
-Höchstens sechs abdeckende Tests kommen mit. Tests, die nur dem Namen nach passen, entfallen, sobald es einen
-belegten gibt. Von einer Klasse, die ein roter Test benutzt, kommen auch die Methoden ins Bündel.
+Von einer Klasse, die ein roter Test benutzt, kommen auch die Methoden ins Bündel.
 Gerechnet wird ganzzahlig, damit das Ergebnis auf jeder Plattform gleich ist.
+
+## Tests
+
+`<required>` nennt die Testdateien, die das Gate ausführt. Verpflichtend sind fehlschlagende Tests aus der Aufgabe und
+Tests mit zwei unabhängigen Signalen für einen Seed:
+
+| Signal | Woher | Was es nicht ansieht |
+|---|---|---|
+| `import` | statische Auflösung: Die Testdatei importiert oder benutzt etwas aus der Datei des Seeds (Vertrauen ab 0.7) | Namen der Tests |
+| `coverage` | Bericht eines echten Laufs dieser Testdatei: Eine Zeile im Rumpf des Seeds lief | Namen und Importe |
+| `name` | Test, Testgruppe oder Testdatei heißt wie der Seed, seine Klasse oder seine Datei | Inhalt und Importe |
+
+Verpflichtend machen `import+name` und `coverage+name`. Ein Signal allein ergibt nur einen Hinweis mit Vertrauen 0.4
+unter `<uncertainty>`. Höchstens sechs verknüpfte Dateien sind Pflicht, weitere werden gezählt. Als Code erscheinen
+nur Fälle, die den Seed berühren, abdecken oder nach ihm (oder seiner Klasse) benannt sind.
+
+Fehlt am Ende eine Pflichtdatei oder einer ihrer vermerkten Testfälle, meldet das Gate `required_test_removed`.
+
+Coverage kommt als LCOV mit `TN:` oder als Cobertura-`coverage.xml` hinein:
+`ctx index --coverage coverage.xml --coverage-test tests/test_x.py`. Berichte über inzwischen geänderte Dateien zählen
+nicht mehr.
 
 ## Budget
 

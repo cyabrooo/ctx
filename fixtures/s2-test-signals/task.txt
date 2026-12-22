@@ -1,0 +1,1 @@
+South of the equator the points land in the north. `reproject` in src/gis/transform.py loses the sign of the latitude.

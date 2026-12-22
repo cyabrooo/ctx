@@ -1,4 +1,4 @@
-<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="499" hash="blake3:177ecfbb21758e047072c39fe01d829944aaeb1176fe6c5cf6fca99e5cc7587a">
+<ctx version="2" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="530" hash="blake3:def73fce80657a93ad9fe067196c04c0956f406b0e2893f2d7ee5bd11f0dc826">
 <seeds>
   <seed why="name formatReceipt in task" conf="0.7">billing/retry.ts:29</seed>
 </seeds>
@@ -44,4 +44,7 @@ export function parseReceipt(line: string): { id: string; amount: number } {
 }
 ]]></block>
 </blocks>
+<required>
+  <test why="formatReceipt: import+name">billing/retry.test.ts</test>
+</required>
 </ctx>
