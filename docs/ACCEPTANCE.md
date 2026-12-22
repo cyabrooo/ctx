@@ -14,3 +14,23 @@ Jede Zeile nennt den Nachweis. Gemessen auf einer VM mit 4 Kernen unter Linux.
 | Statisches Binary | musl, static-pie, 9,5 MB | CI-Job `static-binary` |
 
 „Zeilen“ zählt alle Textdateien im Repository, auch solche ohne Grammatik.
+
+## M1 – Bündel
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Gleiche Eingabe, byte-identisches Bündel | erfüllt, auch bei anderer Index-Vorgeschichte und neu gebautem Index | `bundles_are_byte_identical` |
+| Golden-Tests | 4 Fälle, je XML, Sidecar und volle Fassung | `golden_bundles` |
+| Zehn Traceback-Formate | Python, pytest, V8, Gecko, Java, Go, Rust, Ruby, PHP, .NET | `all_ten_formats` |
+| Tests je Signal | T, F, N, P, B, R | `signal_*`, `signals_b_and_r_break_ties` |
+| Budget nie überschritten, Mindestbudget stimmt | 35 Budgets durchprobiert, genannte Minima funktionieren | `budget_is_never_exceeded_…` |
+
+## M2 – Gate
+
+| Verstoß | Fixture |
+|---|---|
+| Änderung außerhalb des Bündels | `violation_1_change_outside_the_bundle` |
+| Ignorierte Relevanz | `violation_2_ignored_relevance` |
+| Berührte Invariante | `violation_3_invariant_touched_until_acknowledged` |
+| Tests rot | `violation_4_tests_fail` |
+| dazu: veraltet, Entwurf, fehlendes Testkommando, gelockerte Konfiguration | übrige Tests in `verify.rs` |

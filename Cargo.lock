@@ -237,6 +237,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ctx-core",
+ "ctx-verify",
  "notify",
  "serde",
  "serde_json",
@@ -282,6 +283,14 @@ dependencies = [
 [[package]]
 name = "ctx-verify"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "ctx-core",
+ "ctx-parse",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "digest"

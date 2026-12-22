@@ -74,8 +74,9 @@ Gerechnet wird ganzzahlig, damit das Ergebnis auf jeder Plattform gleich ist.
 
 ## Budget
 
-Geschätzt wird mit 3 Bytes pro Token, ohne Tokenizer und damit offline und deterministisch. An Stichproben aus Django
-und VS Code liegt der Tokenizer `o200k_base` bei gut 4 Bytes pro Token, die Schätzung ist dort also vorsichtig.
+Geschätzt wird mit 3 Bytes pro Token, ohne Tokenizer und damit offline und deterministisch. Gemessen an 276 Dateien aus Django
+und VS Code braucht der Tokenizer `o200k_base` im Mittel 4,1 bis 4,6 Bytes pro Token; bei 6 Dateien lag die Schätzung zu
+niedrig (viele Sonderzeichen oder Zahlen). „Budget wird nie überschritten“ gilt also für die Schätzung.
 Für Text in nicht-lateinischer Schrift kann sie zu niedrig sein.
 
 Reserven: 15 % Tests, 10 % Invarianten, 5 % Erweiterung. Die ersten beiden fallen zurück, wenn sie nicht gebraucht
@@ -93,7 +94,8 @@ Definition. `fp` ist SHA-1 über deren Text.
 
 ```toml
 budget = 12000
-test = ["python", "-m", "pytest", "-q", "{tests}"]   # Argumentliste, keine Shell
+# Argumentliste, keine Shell. Mehrere Kommandos: [["pytest", "{tests:.py}"], ["npx", "vitest", "run", "{tests:.ts}"]]
+test = ["python", "-m", "pytest", "-q", "{tests}"]
 test_timeout_s = 600
 
 [router]          # Modellnamen für `ctx route`

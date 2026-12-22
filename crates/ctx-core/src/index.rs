@@ -124,6 +124,20 @@ pub fn update(repo: &Repo) -> Result<(Graph, Report)> {
     Ok((graph, report))
 }
 
+/// The graph as it was at `commit`, given the paths that differ since. Not stored.
+pub fn graph_at(repo: &Repo, commit: &str, changed: &BTreeSet<String>) -> Result<Graph> {
+    let store = Store::open(&repo.state_dir, &repo.repo_id)?;
+    let mut entries = store.entries()?;
+    for p in changed {
+        entries.remove(p);
+        if let Some(text) = repo.show(commit, p) {
+            let bytes = text.as_bytes();
+            entries.insert(p.clone(), entry(p, bytes, hash(bytes)));
+        }
+    }
+    Ok(resolve::build(&repo.repo_id, &entries, &store.coverage()?))
+}
+
 /// Regular, reasonably sized text files only. Symlinks could point outside the repository.
 fn read(path: &Path) -> Option<Vec<u8>> {
     let meta = std::fs::symlink_metadata(path).ok()?;

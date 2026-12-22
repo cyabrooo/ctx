@@ -13,6 +13,7 @@ use std::process::ExitCode;
 
 /// Exit codes are part of the interface, see docs/FORMAT.md.
 mod exit {
+    pub const RED: u8 = 1;
     pub const ERROR: u8 = 2;
     pub const BUDGET: u8 = 3;
     pub const NO_SEEDS: u8 = 4;
@@ -62,6 +63,21 @@ enum Cmd {
         #[arg(long = "symbol", value_name = "SYMBOL")]
         symbols: Vec<String>,
         #[arg(long, default_value = "")]
+        reason: String,
+    },
+    /// Check the work tree against the bundle and run the tests; exit code 1 means red
+    Verify {
+        /// Commit the bundle was built at, if the work is already committed
+        #[arg(long)]
+        base: Option<String>,
+        /// Skip the test run; the report says so
+        #[arg(long)]
+        no_tests: bool,
+    },
+    /// Confirm that a touched invariant still holds
+    Ack {
+        id: String,
+        #[arg(long)]
         reason: String,
     },
 }
@@ -152,6 +168,22 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 println!("{v}");
             } else {
                 print!("{}", ops::render_added(&repo, &added));
+            }
+        }
+        Cmd::Verify { base, no_tests } => {
+            let r = ctx_verify::verify(&repo, &ctx_verify::Options { base, skip_tests: no_tests })?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                print!("{}", r.text());
+            }
+            if !r.green {
+                return Ok(ExitCode::from(exit::RED));
+            }
+        }
+        Cmd::Ack { id, reason } => {
+            for place in ctx_verify::ack(&repo, &id, &reason)? {
+                println!("acknowledged {id} at {place}");
             }
         }
     }

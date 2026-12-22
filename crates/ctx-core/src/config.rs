@@ -9,11 +9,29 @@ pub const DEFAULT_BUDGET: u32 = 12_000;
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
     pub budget: u32,
-    /// Test command as an argument list, never passed through a shell. `{tests}` expands to
-    /// the test files of the bundle.
-    pub test: Vec<String>,
+    /// Test command(s) as argument lists, never passed through a shell. `{tests}` expands to
+    /// the test files of the bundle, `{tests:.py}` to those with that suffix.
+    pub test: Commands,
     pub test_timeout_s: u64,
     pub router: Router,
+}
+
+/// `["pytest", "{tests}"]` or a list of such lists.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Commands {
+    Many(Vec<Vec<String>>),
+    One(Vec<String>),
+}
+
+impl Commands {
+    pub fn list(&self) -> Vec<&[String]> {
+        let all: Vec<&[String]> = match self {
+            Commands::Many(m) => m.iter().map(Vec::as_slice).collect(),
+            Commands::One(o) => vec![o],
+        };
+        all.into_iter().filter(|c| !c.is_empty()).collect()
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -32,7 +50,12 @@ impl Default for Router {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { budget: DEFAULT_BUDGET, test: Vec::new(), test_timeout_s: 600, router: Router::default() }
+        Config {
+            budget: DEFAULT_BUDGET,
+            test: Commands::Many(Vec::new()),
+            test_timeout_s: 600,
+            router: Router::default(),
+        }
     }
 }
 
