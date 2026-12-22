@@ -43,6 +43,13 @@ Jede Zeile nennt den Nachweis. Gemessen auf einer VM mit 4 Kernen unter Linux.
 | Claude-Code-Adapter, PreToolUse und Stop | echter Lauf mit echtem Modell | `searches_are_locked_…`, `stop_*`, `after_three_blocks_…`, [E2E.md](E2E.md) |
 | End-to-End-Lauf in allen sechs Adaptern dokumentiert | dokumentiert; **Cursor und Copilot nur simuliert**, Codex und API mit gespieltem Modell | [E2E.md](E2E.md) |
 
+## M4 – Bench
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Runde 1: 20 Aufgaben, drei Arme | keine Ersparnis nachgewiesen | [BENCH.md](BENCH.md) |
+| Runde 2: 50 Aufgaben, drei Arme, 150 Läufe | **Token-These nicht nachgewiesen**, MCP in zwei von drei Strata teurer | [DECISION_REPORT.md](DECISION_REPORT.md) |
+
 ## M5 – Router und Gedächtnis
 
 | Kriterium | Ergebnis | Nachweis |

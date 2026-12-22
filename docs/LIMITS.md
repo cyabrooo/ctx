@@ -49,3 +49,34 @@
   sind gesetzt, nicht gemessen. Kein Adapter wechselt das Modell von selbst.
 - Eine Notiz (`ctx remember`) hängt am Text *einer* Definition. Ändert sich nur, was diese aufruft, bleibt sie gültig.
 - Cursor und Copilot haben kein automatisches Gate. Ob sie sich an die Regel halten, ist nicht gemessen.
+
+## Was die Entscheidungsrunde gezeigt hat
+
+Gemessen mit 150 Läufen, Einzelheiten in [DECISION_REPORT.md](DECISION_REPORT.md):
+
+- **ctx spart keine Tokenkosten.** Bündel im Prompt: Faktor 1,08 [0,99–1,18]. MCP-Adapter: 1,29 [1,14–1,47], also teurer.
+- **Kleine Aufgaben mit bekanntem Pfad:** kein Vorteil (1,02 und 1,27). Der Agent liest die genannte Datei auch allein.
+- **MCP-Overhead:** im Mittel 3,2 Runden mit ctx-Werkzeugen je Lauf und mehr Kontext in jeder weiteren Runde.
+- **Grün heißt nicht gelöst.** 14 von 17 nicht gelösten MCP-Läufen endeten als „verified“.
+- **Gate-Blockaden:** 29 in 18 von 50 Läufen, meist wegen eines neuen Tests, der nicht im Bündel stand.
+- **Unverified** ist auch oft falscher Alarm: 5 von 32 gelösten MCP-Aufgaben, bei Bündel im Prompt 22 von 36.
+- **Fehlende Definitionen:** In 28 von 50 Aufgaben fehlte mindestens eine Zeile, die die echte Lösung ändert, in 14 davon
+  eine ganze Datei. In Repositories über 5.000 Dateien fehlte die Datei in 10 von 20.
+- **Unbeteiligte Pflichttests:** 18 von 58 prüfbaren (31 %) haben nichts mit den Seeds zu tun, zum Beispiel `utils.py` und
+  `__init__.py` in Testordnern.
+- **Große Seeds:** Passen ihre vollständigen Definitionen nicht ins Budget, gibt es kein Bündel (1 von 50).
+- **Suchsperre:** Steht die Stelle nicht im Bündel und ist es voll, kann der Agent festsitzen. In einem Lauf gab er deshalb
+  auf.
+- **Lücke im Gate:** Baut der Agent nach seinen Änderungen ein neues Bündel (`ctx_seed`), gelten diese als Ausgangsstand. Das
+  Gate meldet dann `unchanged` und lässt ihn aufhören. Einmal beobachtet (`ansible-bf2610eb`), nicht behoben, weil in
+  dieser Runde nach dem Start nichts mehr geändert werden durfte.
+
+Nicht gemessen, also Vermutung:
+
+- Repositories unter 500 Dateien: vermutlich noch weniger Nutzen, weil eine Suche dort fast nichts kostet. Das kleinste
+  Projekt im Test hatte 561.
+- Größere Modellklassen, große Umbauten und privater Code: Ergebnis offen.
+- Unvollständige Coverage: Ein Bericht, der einen Test nicht enthält, erzeugt keine Kante und keinen Hinweis. Wie oft das
+  schadet, ist offen, denn keine Aufgabe brachte Coverage mit.
+- Mehrdeutige Importe werden als Unsicherheit gemeldet (Fixture `s1-nested-ambiguous`). Wie oft sie in der Praxis stören,
+  ist offen.

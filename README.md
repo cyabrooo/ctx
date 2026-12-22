@@ -22,12 +22,19 @@ Zur Beleglage, damit niemand Zahlen übernimmt, die wir nicht geprüft haben:
 „Nicht geprüft“ heißt: Die Seite war beim Bau nicht erreichbar, und eine Websuche fand die Zahl nicht. Der
 Nutzen von ctx wird deshalb nicht aus diesen Zahlen abgeleitet, sondern gemessen.
 
-## Messplan
+## Gemessenes Ergebnis
 
-Der [Bench](bench/README.md) löst 20 echte Fehler mit und ohne Bündel: gleiches Modell, gleicher Commit, gleiche
-Aufgaben, zufällige Reihenfolge. Primär zählt die Erfolgsquote mit Wilson-Intervall, sekundär Tokens pro Lösung, Runden
-bis zur ersten richtigen Datei und der Anteil falscher Dateien. ctx gilt nur dann als nützlich, wenn Tokens
-und Irrelevanz sinken und die Erfolgsquote nicht schlechter wird.
+**ctx spart nach heutigem Stand keine Tokenkosten.** 150 Läufe mit 50 echten Fehlern aus acht Projekten:
+
+| | ohne ctx | Bündel im Prompt | MCP-Adapter |
+|---|---|---|---|
+| Gelöst | 35 von 50 | 36 von 50 | 32 von 50 |
+| Kosten gegenüber ohne ctx | 1 | 1,08 [0,99–1,18] | 1,29 [1,14–1,47] |
+
+Das Bündel findet die richtigen Dateien öfter als eine Wortsuche (36 statt 20 von 50) und mit weniger als halb so viel
+Text. Einen Vorteil bei Kosten oder Erfolg konnten wir daraus nicht nachweisen. Den MCP-Adapter empfehlen wir so nicht.
+
+[Entscheidungsbericht](docs/DECISION_REPORT.md) · [Runde 1](docs/BENCH.md) · [Bench selbst laufen lassen](bench/README.md)
 
 ## Benutzen
 
