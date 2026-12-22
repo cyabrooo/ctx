@@ -1,0 +1,24 @@
+task              kind    gold found     lines files  tokens   search: found files
+django-6016ff95   issue      1     1    1/1        2    1911               1     3  
+django-2f9b2a6b   trace      1     1    0/2        8    2068               0     2  
+django-84bc44fe   issue      1     1    1/1        3    2869               0     2  
+django-c896b3e5   trace      1     1    6/6        4    4651               1     2  
+django-f0e7bd90   issue      1     0    0/3        6    6076               0     4  
+django-8afdd2bd   trace      1     0    0/1       10   11325               0     3  
+django-29d2c0ba   issue      1     1    0/1       11    6014               0     3  
+django-bafcd339   trace      1     1    0/18       5    7609               0     2  
+django-c67d8727   issue      1     0    0/3        3    1579               0     2  
+django-9e2e5a31   trace      1     1    1/1        3     788               0     5  
+hono-408dd6b2     issue      2     2    4/4        4    5688               2     6  
+hono-e04b4f2f     trace      1     1    1/1        4    3307               0     3  
+hono-397574c1     issue      1     1    1/1       10    8896               0     3  
+hono-79bd2775     trace      1     1    1/1        4    3499               0     4  
+hono-1821a1c1     issue      1     1    1/1        7    5115               0     4  
+hono-ef4f6637     trace      1     1    1/1        4    6053               1     4  
+hono-a325a491     issue      1     1    1/1        5    3345               0     3  
+hono-79f23af6     trace      1     1    2/2        2    1610               0     4  
+hono-979ebdfd     issue      1     1    1/1        5    3796               0     2  
+hono-dd30c11e     trace      1     1    1/1        4    3085               0     4  
+issue {"tasks": 10, "ctx": {"first_file_found": 8, "all_files_found": 8, "irrelevant_files": 0.732, "tokens_median": 4455.5, "all_lines_shown": 7}, "search": {"first_file_found": 2, "all_files_found": 2, "irrelevant_files": 0.812, "tokens_median": 11683.0}}
+trace {"tasks": 10, "ctx": {"first_file_found": 9, "all_files_found": 9, "irrelevant_files": 0.604, "tokens_median": 3403.0, "all_lines_shown": 7}, "search": {"first_file_found": 2, "all_files_found": 2, "irrelevant_files": 0.727, "tokens_median": 11849.5}}
+all {"tasks": 20, "ctx": {"first_file_found": 17, "all_files_found": 17, "irrelevant_files": 0.673, "tokens_median": 3647.5, "all_lines_shown": 14}, "search": {"first_file_found": 4, "all_files_found": 4, "irrelevant_files": 0.769, "tokens_median": 11751.0}}

@@ -101,7 +101,7 @@ def comparison(rows):
 
 
 def main():
-    path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "results/test.jsonl"
+    path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "results/round1/test.jsonl"
     rows = sorted((json.loads(x) for x in path.read_text().splitlines()),
                   key=lambda r: (r["task"], r["arm"], r["repeat"]))
     print("## Alle Aufgaben\n")
