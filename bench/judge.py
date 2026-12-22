@@ -6,7 +6,8 @@
 The runner puts the tests of the real fix over the agent's work tree. If the agent added a test of its own next
 to them, that test counts too: in prettier, whose tests run per directory, a new input file without a snapshot turns a
 right solution red. So here only what the agent changed outside of tests is applied to the starting commit, and then the
-tests of the real fix run. Every line keeps the first judgement as `first_outcome`.
+tests of the real fix run. An agent that committed its work left no saved changes; then the first judgement stands,
+which looked at the real work tree. Every line keeps the first judgement as `first_outcome`.
 """
 import json
 import pathlib
@@ -26,9 +27,21 @@ def source_part(diff):
     return "".join(p for p in parts if p and not TESTS.search(re.match(r"diff --git a/(.*?) b/", p)[1]))
 
 
+def committed(log):
+    """Did the agent commit on its own?"""
+    for line in log.splitlines():
+        if '"assistant"' in line and "git commit" in line:
+            for c in json.loads(line)["message"]["content"]:
+                if c["type"] == "tool_use" and re.search(r"\bgit commit\b", str(c["input"].get("command", ""))):
+                    return True
+    return False
+
+
 def judge(run):
     r, task = run
     name = f"{r['task']}-{r['arm']}-{r['repeat']}"
+    if committed((WORK / "logs" / f"{name}-{r['attempt']}.jsonl").read_text()):
+        return {**r, "first_outcome": r["outcome"], "committed": True}
     diff = (WORK / "logs" / f"{name}-{r['attempt']}.diff").read_bytes().decode("utf-8", "surrogateescape")
     path = workspace(task, WORK / f"judge-{name}")
     part = source_part(diff)
@@ -40,7 +53,7 @@ def judge(run):
     put_tests(task, path)
     passed, _ = run_tests(path, task["test_files"])
     subprocess.run(["rm", "-rf", path], check=True)
-    return {**r, "first_outcome": r["outcome"], "tests_pass": passed, "solved": passed and r["end"] == "success",
+    return {**r, "first_outcome": r["outcome"], "committed": False, "tests_pass": passed, "solved": passed and r["end"] == "success",
             "outcome": outcome(passed, r["end"], r["gate"]["status"])}
 
 

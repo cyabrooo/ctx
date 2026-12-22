@@ -12,6 +12,7 @@ import random
 import sys
 
 from common import HERE, median, wilson
+from run import CHEAT
 
 ROUNDS = 10000
 MARGIN = 0.05  # a loss of success rate up to this is acceptable
@@ -223,7 +224,9 @@ def main():
     for (t, a), r in sorted(runs.items()):
         if not r["solved"]:
             print(f"| {t} | {r['stratum']} | {ARMS[a]} | {r['end']} | {r['gate']['status']} | {num(100 * r['usd'])} | {r['turns']} |")
-    odd = [f"- {t}, {ARMS[a]}: `{c[:160].replace('`', '')}`" for (t, a), r in sorted(runs.items()) for c in r["cheat"]]
+    odd = [f"- {t}, {ARMS[a]}: `{c[:160].replace('`', '')}`" for (t, a), r in sorted(runs.items()) for c in r["cheat"] if CHEAT.search(c)]
+    odd += [f"- {t}, {ARMS[a]}: Der Agent hat selbst committet, die erste Bewertung gilt" for (t, a), r in sorted(runs.items()) if r.get("committed")]
+    odd += [f"- {t}, {ARMS[a]}: zuerst `{r['first_outcome']}`, nach der einheitlichen Bewertung `{r['outcome']}`" for (t, a), r in sorted(runs.items()) if r["outcome"] != r["first_outcome"]]
     odd += [f"- {t}, {ARMS[a]}: {r['attempt']} Versuche, weil der Dienst ausfiel" for (t, a), r in sorted(runs.items()) if r["attempt"] > 1]
     odd += [f"- {t}, {ARMS[a]}: Rundensumme und Rechnung weichen ab: {r['bill_difference']}" for (t, a), r in sorted(runs.items()) if r["bill_difference"]]
     if len({r["model"] for r in runs.values()}) > 1:

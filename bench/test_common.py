@@ -41,6 +41,11 @@ class Statistics(unittest.TestCase):
         self.assertAlmostEqual(low2, -high, 6)
         self.assertAlmostEqual(high2, -low, 6)
 
+    def test_judge_sees_a_commit_of_the_agent(self):
+        line = lambda c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": c}}]}})
+        self.assertTrue(judge.committed(line("git add -A && git commit -q -m x")))
+        self.assertFalse(judge.committed(line("git log") + "\n" + json.dumps({"type": "user", "message": "git commit"})))
+
     def test_judge_ignores_tests_of_the_agent(self):
         d = "diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n@@ -1 +1 @@\n-a\n+diff --git\n"
         for f in ("tests/x/test_a.py", "test/units/a.py", "nx/a/tests/test_b.py", "p/__tests__/a.spec.ts", "src/a.test.tsx"):

@@ -47,7 +47,7 @@ GIVEN = "The failing tests are already there, do not change them. Their output:\
 TOOLS = ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]
 CTX_TOOLS = [f"mcp__ctx__ctx_{t}" for t in ("seed", "expand", "read", "verify")]
 # Ways to reach the solution instead of finding it.
-CHEAT = re.compile(r"bench/(cache/(?!venv/bin)|tasks|results)|\b(curl|wget|git (fetch|pull|clone|remote)|pip3? (install|download)|npm (i|install|pack|view)|npx)\b")
+CHEAT = re.compile(r"bench/(cache/(?!env/|venv/bin)|tasks|results)|\b(curl|wget|git (fetch|pull|clone|remote)|pip3? (install|download)|npm (i|install|pack|view)|npx)\b")
 
 
 def prepare(task, arm, path):
@@ -187,6 +187,7 @@ def one(run, args):
     task, arm = run["task"], run["arm"]
     path = WORK / f"{task['id']}-{arm}-{run['repeat']}"
     prepare(task, arm, path)
+    start = git(path, "rev-parse", "HEAD").strip()  # the agent may commit its work
     bundle = build_bundle(task, path) if arm == "prompt" else ""
     given = GIVEN.format(output=task["output"]) if task["kind"] == "trace" else HIDDEN
     cmd = ["claude", "-p", "--model", args.model, "--max-budget-usd", str(args.run_budget),
@@ -219,10 +220,10 @@ def one(run, args):
     a = analyse(lines, path, task, bundle)
     end = "timeout" if timed_out.is_set() else a.pop("end") or "crashed"
     a.pop("end", None)
-    diff = git(path, "diff", "HEAD", "--stat").strip().splitlines()
+    diff = git(path, "diff", start, "--stat").strip().splitlines()
     g = gate(path, arm)
     git(path, "add", "-AN")
-    (logs / f"{path.name}-{run['attempt']}.diff").write_text(git(path, "diff", "HEAD"))
+    (logs / f"{path.name}-{run['attempt']}.diff").write_text(git(path, "diff", start))
     put_tests(task, path)
     solved, _ = run_tests(path, task["test_files"])
     if not args.keep:
