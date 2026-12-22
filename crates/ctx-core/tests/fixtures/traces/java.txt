@@ -1,0 +1,6 @@
+Exception in thread "main" java.lang.IllegalStateException: boom
+	at com.acme.billing.Retry.run(Retry.java:41)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+	at com.acme.App$Inner.<init>(App.kt:7)
+	at sun.reflect.Native.invoke(Native Method)
+#= com/acme/billing/Retry.java:41 java/lang/Thread.java:840 com/acme/App.kt:7

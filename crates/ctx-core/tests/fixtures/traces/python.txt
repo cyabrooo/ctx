@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/app/main.py", line 10, in <module>
+    run()
+  File "/app/src/billing/retry.py", line 41, in run
+    raise ValueError("x")
+ValueError: x
+#= src/billing/retry.py:41 /app/main.py:10

@@ -1,0 +1,9 @@
+=================================== FAILURES ===================================
+____________________________ test_parse ____________________________
+tests/test_parse.py:12: in test_parse
+    assert parse("a") == 1
+src/parse.py:33: in parse
+    return int(s)
+E   ValueError: invalid literal for int()
+src/parse.py:33: ValueError
+#= src/parse.py:33 src/parse.py:33 tests/test_parse.py:12

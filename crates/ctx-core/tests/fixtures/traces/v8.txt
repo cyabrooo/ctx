@@ -1,0 +1,7 @@
+TypeError: Cannot read properties of undefined (reading 'x')
+    at withBackoff (/app/lib/backoff.ts:20:13)
+    at async Retry.run (file:///app/billing/retry.ts:41:5)
+    at C:\work\app\billing\main.ts:7:1
+    at new Promise (<anonymous>)
+    at webpack:///./src/ui/app.tsx?a1b2:9:3
+#= lib/backoff.ts:20 billing/retry.ts:41 billing/main.ts:7 src/ui/app.tsx:9

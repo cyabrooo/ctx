@@ -1,0 +1,64 @@
+<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="689" hash="blake3:86e764f7e809a696b60e1eb93c40df968e15e35f6504ad07d89da981e1a52508" state="draft">
+<seeds>
+  <seed why="name dispatch in task" conf="0.7">billing/queue.ts:7</seed>
+  <seed why="path in task" conf="1.0">billing/queue.ts:1</seed>
+</seeds>
+<blocks>
+  <block path="billing/queue.ts" lines="1-9" why="seed: name dispatch in task; seed: path in task; used by dispatch" conf="1.0"><![CDATA[
+import { chargeAll } from "./retry";
+
+type Handler = (payload: number[]) => Promise<unknown>;
+
+const handlers: Record<string, Handler> = { charge: chargeAll };
+
+export function dispatch(kind: string, payload: number[]): Promise<unknown> {
+  return handlers[kind](payload);
+}
+]]></block>
+  <block path="billing/retry.ts" lines="1-38" why="used by handlers" conf="0.7"><![CDATA[
+import { withBackoff } from "../lib/backoff";
+import { Gateway } from "./gateway";
+
+export class RetryPolicy {
+  private gateway = new Gateway();
+
+  constructor(private readonly factor: number) {}
+
+  async charge(amount: number): Promise<string> {
+    if (amount <= 0) {
+      throw new RangeError("amount must be positive");
+    }
+    return withBackoff(() => this.gateway.send(amount), {
+      retries: 5,
+      factor: this.factor,
+    });
+  }
+
+  describe(): string {
+    return `factor ${this.factor}`;
+  }
+}
+
+export function chargeAll(amounts: number[]): Promise<string[]> {
+  const policy = new RetryPolicy(2);
+  return Promise.all(amounts.map((amount) => policy.charge(amount)));
+}
+
+export function formatReceipt(id: string, amount: number): string {
+  const euros = (amount / 100).toFixed(2);
+  return `${id}: ${euros} EUR`;
+}
+
+export function parseReceipt(line: string): { id: string; amount: number } {
+  const [id, rest] = line.split(": ");
+  const euros = Number(rest.replace(" EUR", ""));
+  return { id, amount: Math.round(euros * 100) };
+}
+]]></block>
+</blocks>
+<uncertainty>
+  <item why="dynamic dispatch in billing/queue.ts:8: handlers[…](…)" conf="0.2"/>
+</uncertainty>
+</ctx>
+
+This is a draft. Answer once: request missing code with ctx_expand (paths, symbols, reason), or call ctx_expand without paths and symbols to confirm. Work starts with the final bundle.

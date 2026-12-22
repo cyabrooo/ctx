@@ -85,7 +85,7 @@ fn coverage_links_tests_to_code() {
     s.ctx(0, &["index", "--coverage", "cov.info"]);
     assert_eq!(n(&s.json(0, &["index", "--json"]), "edges"), before + 1, "only the executed body");
     s.write("bad.info", "TN:\nSF:lib.py\nDA:2,1\nend_of_record\n");
-    s.ctx(1, &["index", "--coverage", "bad.info"]);
+    s.ctx(2, &["index", "--coverage", "bad.info"]);
 }
 
 #[test]

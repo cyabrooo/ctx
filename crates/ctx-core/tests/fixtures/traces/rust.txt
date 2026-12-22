@@ -1,0 +1,8 @@
+thread 'main' panicked at src/billing/retry.rs:41:9:
+boom
+stack backtrace:
+   0: rust_begin_unwind
+             at /rustc/abc/library/std/src/panicking.rs:645:5
+   1: app::retry
+             at ./src/billing/retry.rs:41:9
+#= src/billing/retry.rs:41 panicking.rs:645 src/billing/retry.rs:41

@@ -219,7 +219,8 @@ pub fn build(repo_id: &str, entries: &BTreeMap<String, Entry>, coverage: &[Cover
                 body: d.body.clone(),
                 parent: d.parent.map(|p| base + 1 + p),
             });
-            if d.parent.is_none() {
+            // `describe("RetryPolicy")` is a title, not a binding.
+            if d.parent.is_none() && d.kind != DefKind::Test {
                 unit.top.entry(&d.name).or_default().push(idx);
             }
             unit.symbols.insert(&d.symbol, idx);
@@ -432,12 +433,16 @@ impl<'a> Resolver<'a> {
             return;
         }
         let fam = family(self.units[ui as usize].lang);
-        let cands = self.methods[fam].get(r.name.as_str()).map(Vec::as_slice).unwrap_or(&[]);
+        let all = self.methods[fam].get(r.name.as_str()).map(Vec::as_slice).unwrap_or(&[]);
+        // Production code does not call into tests.
+        let from_test = is_test_path(self.units[ui as usize].path);
+        let in_test = |n: u32| is_test_path(self.units[self.unit_of(n) as usize].path);
+        let cands: Vec<u32> = all.iter().copied().filter(|&n| from_test || !in_test(n)).collect();
         match cands.len() {
             0 => {}
             1 => push(cands[0], DERIVED),
             2..=MAX_CANDIDATES => {
-                for &c in cands {
+                for &c in &cands {
                     let note = format!(".{}() has {} candidates", r.name, cands.len());
                     edges.push(edge(src, Some(c), EdgeKind::Dynamic, DYNAMIC, r.line, &note));
                 }
@@ -869,6 +874,19 @@ mod tests {
         assert_eq!(c("b", "app/src/lib/io.ts:io"), Some(RESOLVED));
         assert_eq!(c("c", "app/src/lib/io.ts:io"), Some(EXACT));
         assert_eq!(c("d", "packages/util/src/index.ts:main"), Some(RESOLVED));
+    }
+
+    #[test]
+    fn test_titles_do_not_shadow_imports() {
+        let g = graph(&[
+            ("a.ts", "export class Foo { run() {} }\n"),
+            (
+                "a.test.ts",
+                "import { Foo } from './a';\ndescribe('Foo', () => {\n  it('runs', () => { new Foo().run(); });\n});\n",
+            ),
+        ]);
+        assert_eq!(conf(&g, "a.test.ts:Foo > runs", "a.ts:Foo.run"), Some(RESOLVED));
+        assert_eq!(conf(&g, "a.test.ts:Foo > runs", "a.ts:Foo"), Some(EXACT));
     }
 
     #[test]

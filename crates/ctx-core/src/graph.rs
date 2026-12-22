@@ -219,11 +219,45 @@ impl Graph {
 
 pub fn is_test_path(path: &str) -> bool {
     let (dir, file) = path.rsplit_once('/').unwrap_or(("", path));
-    let in_dir = dir.split('/').any(|d| matches!(d, "test" | "tests" | "__tests__" | "testing" | "spec"));
     let stem = file.split('.').next().unwrap_or(file);
-    in_dir
+    let mut dirs = dir.split('/');
+    if file.ends_with(".py") {
+        // `django/test/` is a library for tests, not a test; a top-level `test/` is one.
+        return path.starts_with("test/")
+            || dirs.any(|d| d == "tests")
+            || stem.starts_with("test_")
+            || stem.ends_with("_test")
+            || matches!(stem, "conftest" | "tests");
+    }
+    dirs.any(|d| matches!(d, "test" | "tests" | "__tests__" | "spec"))
         || file.contains(".test.")
         || file.contains(".spec.")
-        || (file.ends_with(".py")
-            && (stem.starts_with("test_") || stem.ends_with("_test") || stem == "conftest"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_paths() {
+        for p in [
+            "tests/a.py",
+            "x/tests/util.py",
+            "test/a.py",
+            "a/test_b.py",
+            "a/tests.py",
+            "src/a.test.ts",
+            "test/a.js",
+        ] {
+            assert!(is_test_path(p), "{p}");
+        }
+        for p in ["django/test/client.py", "src/testing.ts", "contest.py", "src/latest/a.ts"] {
+            assert!(!is_test_path(p), "{p}");
+        }
+    }
+
+    #[test]
+    fn confidence_formatting() {
+        assert_eq!([1000, 700, 50].map(conf_str), ["1.0", "0.7", "0.05"]);
+    }
 }

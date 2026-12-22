@@ -1,9 +1,22 @@
 mod watch;
 
-use anyhow::Result;
-use clap::{Parser, Subcommand};
-use ctx_core::{git::Repo, index};
+use anyhow::{Context, Result};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use ctx_core::alloc::BudgetTooSmall;
+use ctx_core::build::NoSeeds;
+use ctx_core::bundle::{Bundle, Expansion};
+use ctx_core::seeds::Request;
+use ctx_core::{git::Repo, index, ops};
+use std::io::Read;
 use std::path::PathBuf;
+use std::process::ExitCode;
+
+/// Exit codes are part of the interface, see docs/FORMAT.md.
+mod exit {
+    pub const ERROR: u8 = 2;
+    pub const BUDGET: u8 = 3;
+    pub const NO_SEEDS: u8 = 4;
+}
 
 #[derive(Parser)]
 #[command(name = "ctx", version, about = "Context compiler for coding agents")]
@@ -32,17 +45,84 @@ enum Cmd {
         #[arg(long, requires = "coverage")]
         coverage_test: Option<String>,
     },
+    /// Compile the context bundle for a task and print it
+    Build(BuildArgs),
+    /// Print the current bundle
+    Show {
+        /// Print references only, without code
+        #[arg(long)]
+        refs: bool,
+    },
+    /// Add code to the current bundle; without --path and --symbol: confirm a draft
+    Expand {
+        /// path, path:10-20, or a file that is about to be created
+        #[arg(long = "path", value_name = "PATH")]
+        paths: Vec<String>,
+        /// Class.method or path#symbol
+        #[arg(long = "symbol", value_name = "SYMBOL")]
+        symbols: Vec<String>,
+        #[arg(long, default_value = "")]
+        reason: String,
+    },
 }
 
-fn main() -> Result<()> {
-    let cli = Cli::parse();
+#[derive(Args)]
+struct BuildArgs {
+    /// Task description
+    #[arg(long, short, default_value = "")]
+    task: String,
+    /// Read the task from a file, `-` for stdin
+    #[arg(long, conflicts_with = "task")]
+    task_file: Option<PathBuf>,
+    /// File with a stack trace or test output, `-` for stdin
+    #[arg(long)]
+    trace: Option<PathBuf>,
+    /// Failing test: path, path::name or "path > title"
+    #[arg(long = "test", value_name = "TEST")]
+    tests: Vec<String>,
+    /// Relevant place: path, path:line or path#symbol
+    #[arg(long = "path", value_name = "PATH")]
+    paths: Vec<String>,
+    /// Token budget; default from .ctx/config.toml, else 12000
+    #[arg(long)]
+    budget: Option<u32>,
+    /// sharp: expand on demand. auto: one mandatory expansion step before work starts
+    #[arg(long, value_enum, default_value = "sharp")]
+    expand: Mode,
+    /// Print references only, without code
+    #[arg(long)]
+    refs: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, ValueEnum)]
+enum Mode {
+    Sharp,
+    Auto,
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("ctx: {e:#}");
+            ExitCode::from(if e.is::<BudgetTooSmall>() {
+                exit::BUDGET
+            } else if e.is::<NoSeeds>() {
+                exit::NO_SEEDS
+            } else {
+                exit::ERROR
+            })
+        }
+    }
+}
+
+fn run(cli: Cli) -> Result<ExitCode> {
     let repo = Repo::open(&cli.dir)?;
     match cli.cmd {
         Cmd::Index { watch, coverage, coverage_test } => {
             print_report(&index::update(&repo)?.1, cli.json)?;
             if let Some(file) = coverage {
-                let n =
-                    index::import_coverage(&repo, &std::fs::read_to_string(file)?, coverage_test.as_deref())?;
+                let n = index::import_coverage(&repo, &read_input(&file)?, coverage_test.as_deref())?;
                 eprintln!("imported {n} coverage records");
                 index::update(&repo)?;
             }
@@ -50,8 +130,51 @@ fn main() -> Result<()> {
                 watch::run(&repo, |r| print_report(r, cli.json))?;
             }
         }
+        Cmd::Build(a) => {
+            let req = Request {
+                task: match &a.task_file {
+                    Some(f) => read_input(f)?,
+                    None => a.task,
+                },
+                trace: a.trace.as_deref().map(read_input).transpose()?.unwrap_or_default(),
+                failing_tests: a.tests,
+                paths: a.paths,
+            };
+            let b = ops::build(&repo, &req, a.budget, a.expand == Mode::Auto)?;
+            print_bundle(&repo, &b, cli.json, a.refs)?;
+        }
+        Cmd::Show { refs } => print_bundle(&repo, &ops::current(&repo)?, cli.json, refs)?,
+        Cmd::Expand { paths, symbols, reason } => {
+            let (b, added) = ops::expand(&repo, Expansion { reason, paths, symbols })?;
+            if cli.json {
+                let v = serde_json::json!({"hash": b.hash, "used": b.used, "budget": b.budget,
+                    "added": added.blocks, "missing": added.missing});
+                println!("{v}");
+            } else {
+                print!("{}", ops::render_added(&repo, &added));
+            }
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn print_bundle(repo: &Repo, b: &Bundle, json: bool, refs: bool) -> Result<()> {
+    match (json, refs) {
+        (true, _) => println!("{}", serde_json::to_string_pretty(b)?),
+        (_, true) => print!("{}", b.render(None)),
+        _ => print!("{}", ops::render(repo, b)),
     }
     Ok(())
+}
+
+fn read_input(p: &std::path::Path) -> Result<String> {
+    let mut bytes = Vec::new();
+    if p.as_os_str() == "-" {
+        std::io::stdin().read_to_end(&mut bytes)?;
+    } else {
+        bytes = std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))?;
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn print_report(r: &index::Report, json: bool) -> Result<()> {

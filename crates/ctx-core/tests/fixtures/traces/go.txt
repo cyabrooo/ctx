@@ -1,0 +1,8 @@
+panic: runtime error: index out of range [3] with length 3
+
+goroutine 1 [running]:
+main.retry(0xc000012345)
+	/app/billing/retry.go:41 +0x1d
+main.main()
+	/app/main.go:7 +0x20
+#= /app/billing/retry.go:41 /app/main.go:7

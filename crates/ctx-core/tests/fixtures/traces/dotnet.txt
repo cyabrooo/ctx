@@ -1,0 +1,5 @@
+Unhandled exception. System.InvalidOperationException: boom
+   at Acme.Billing.Retry.Run(Int32 n) in C:\src\acme\Billing\Retry.cs:line 41
+   at Acme.Program.Main(String[] args) in /build/Program.cs:line 7
+   at System.Threading.Thread.Start()
+#= Billing/Retry.cs:41 /build/Program.cs:7

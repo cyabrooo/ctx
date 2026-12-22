@@ -1,0 +1,6 @@
+PHP Fatal error:  Uncaught Exception: boom in /app/src/Retry.php:41
+Stack trace:
+#0 /app/src/App.php(9): Retry->run()
+#1 {main}
+  thrown in /app/src/Retry.php on line 41
+#= /app/src/Retry.php:41 /app/src/App.php:9 /app/src/Retry.php:41

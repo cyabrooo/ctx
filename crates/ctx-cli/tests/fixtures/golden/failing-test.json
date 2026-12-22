@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "commit": "e0c763a747395387481e93a96561dd76840a5c1f",
+  "state": "final",
+  "budget": 1500,
+  "used": 363,
+  "hash": "blake3:ecf3a7ec2dff53c89e9d2af4d5dfa76faa4f2e7a655dd1def5fb581747503ddf",
+  "seeds": [
+    {
+      "path": "py/tests/test_core.py",
+      "line": 4,
+      "symbol": "test_total",
+      "why": "failing test",
+      "conf": 1000
+    }
+  ],
+  "blocks": [
+    {
+      "path": "py/pkg/core.py",
+      "start": 1,
+      "end": 17,
+      "why": "callee of test_total",
+      "conf": 700,
+      "fp": "2432974e8a31d74828a31aba80eb6620"
+    }
+  ],
+  "tests": [
+    {
+      "path": "py/tests/test_core.py",
+      "start": 1,
+      "end": 13,
+      "why": "seed: failing test; imports for test_total",
+      "conf": 1000,
+      "fp": "4cf87f79809f3f8632221db65f3f21bc"
+    }
+  ],
+  "invariants": [],
+  "uncertainty": [],
+  "dirty": {
+    "trace.txt": "fe2406d1811c671178ce2546009226c3"
+  },
+  "expansions": []
+}

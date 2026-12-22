@@ -218,7 +218,13 @@ impl<'a> Walker<'a> {
         // A mention only matters if it names something this module defines or imports.
         let mut known: BTreeSet<&str> =
             self.facts.imports.iter().map(|i| i.local.as_str()).filter(|l| !l.is_empty()).collect();
-        known.extend(self.facts.defs.iter().filter(|d| d.parent.is_none()).map(|d| d.name.as_str()));
+        known.extend(
+            self.facts
+                .defs
+                .iter()
+                .filter(|d| d.parent.is_none() && d.kind != DefKind::Test)
+                .map(|d| d.name.as_str()),
+        );
         let mut seen: BTreeSet<(Option<u32>, &str)> = BTreeSet::new();
         let mut uses = Vec::new();
         for (scope, name, line) in &self.mentions {

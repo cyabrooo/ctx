@@ -1,0 +1,43 @@
+<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="1500" used="363" hash="blake3:ecf3a7ec2dff53c89e9d2af4d5dfa76faa4f2e7a655dd1def5fb581747503ddf">
+<seeds>
+  <seed why="failing test" conf="1.0">py/tests/test_core.py:4</seed>
+</seeds>
+<blocks>
+  <block path="py/pkg/core.py" lines="1-17" why="callee of test_total" conf="0.7"><![CDATA[
+"""Order totals."""
+
+
+class Order:
+    """@invariant I-7: lines are never mutated after checkout"""
+
+    def __init__(self, lines):
+        self.lines = lines
+
+    def total(self):
+        return total(self.lines)
+
+
+def total(lines):
+    if any(line < 0 for line in lines):
+        raise ValueError("negative line in order")
+    return sum(lines)
+]]></block>
+</blocks>
+<tests>
+  <block path="py/tests/test_core.py" lines="1-13" why="seed: failing test; imports for test_total" conf="1.0"><![CDATA[
+from pkg import total
+
+
+def test_total():
+    assert total([1, 2]) == 3
+
+
+def test_total_rejects_negative():
+    try:
+        total([-1])
+    except ValueError:
+        return
+    raise AssertionError
+]]></block>
+</tests>
+</ctx>

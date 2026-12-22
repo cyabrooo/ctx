@@ -1,0 +1,4 @@
+/app/lib/retry.rb:41:in `run': boom (RuntimeError)
+	from /app/lib/app.rb:9:in 'App#start'
+	from bin/app.rb:3:in `<main>'
+#= /app/lib/retry.rb:41 /app/lib/app.rb:9 bin/app.rb:3

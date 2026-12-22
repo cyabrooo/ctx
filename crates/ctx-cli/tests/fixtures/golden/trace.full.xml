@@ -1,0 +1,111 @@
+<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="1156" hash="blake3:76657f6bf003851cc30faef1f25b805707a934a6ec2777a510353306f06f6ae0">
+<seeds>
+  <seed why="traceback frame 1" conf="1.0">lib/backoff.ts:24</seed>
+  <seed why="traceback frame 2" conf="1.0">billing/retry.ts:12</seed>
+</seeds>
+<blocks>
+  <block path="billing/gateway.ts" lines="1-5" why="callee of RetryPolicy; callee of RetryPolicy.charge" conf="1.0"><![CDATA[
+export class Gateway {
+  async send(amount: number): Promise<string> {
+    return `tx-${amount}`;
+  }
+}
+]]></block>
+  <block path="billing/retry.ts" lines="1-38" why="seed: traceback frame 2; caller of RetryPolicy.charge; encloses RetryPolicy.charge" conf="1.0"><![CDATA[
+import { withBackoff } from "../lib/backoff";
+import { Gateway } from "./gateway";
+
+export class RetryPolicy {
+  private gateway = new Gateway();
+
+  constructor(private readonly factor: number) {}
+
+  async charge(amount: number): Promise<string> {
+    if (amount <= 0) {
+      throw new RangeError("amount must be positive");
+    }
+    return withBackoff(() => this.gateway.send(amount), {
+      retries: 5,
+      factor: this.factor,
+    });
+  }
+
+  describe(): string {
+    return `factor ${this.factor}`;
+  }
+}
+
+export function chargeAll(amounts: number[]): Promise<string[]> {
+  const policy = new RetryPolicy(2);
+  return Promise.all(amounts.map((amount) => policy.charge(amount)));
+}
+
+export function formatReceipt(id: string, amount: number): string {
+  const euros = (amount / 100).toFixed(2);
+  return `${id}: ${euros} EUR`;
+}
+
+export function parseReceipt(line: string): { id: string; amount: number } {
+  const [id, rest] = line.split(": ");
+  const euros = Number(rest.replace(" EUR", ""));
+  return { id, amount: Math.round(euros * 100) };
+}
+]]></block>
+  <block path="lib/backoff.ts" lines="1-32" why="seed: traceback frame 1; callee of withBackoff; imports for withBackoff" conf="1.0"><![CDATA[
+export interface BackoffOptions {
+  retries: number;
+  factor: number;
+}
+
+export const DEFAULTS: BackoffOptions = { retries: 3, factor: 2 };
+
+/**
+ * Runs `task` until it succeeds or the retries are used up.
+ * @invariant I-3: withBackoff nie mit factor<1 aufrufen
+ */
+export async function withBackoff<T>(
+  task: () => Promise<T>,
+  options: BackoffOptions = DEFAULTS,
+): Promise<T> {
+  let delay = 100;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await task();
+    } catch (error) {
+      if (attempt >= options.retries) {
+        throw error;
+      }
+      await sleep(delay);
+      delay *= options.factor;
+    }
+  }
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+]]></block>
+</blocks>
+<tests>
+  <block path="billing/retry.test.ts" lines="1-12" why="covers RetryPolicy.charge; covers chargeAll" conf="0.7"><![CDATA[
+import { chargeAll, RetryPolicy } from "./retry";
+
+describe("RetryPolicy", () => {
+  it("charges", async () => {
+    const policy = new RetryPolicy(2);
+    expect(await policy.charge(5)).toBe("tx-5");
+  });
+});
+
+it("charges all", async () => {
+  expect(await chargeAll([1, 2])).toEqual(["tx-1", "tx-2"]);
+});
+]]></block>
+</tests>
+<invariants>
+  <inv id="I-3" fp="sha1:231c43feec01e32e003282f2c6d9b92d29e9ae21" at="lib/backoff.ts#withBackoff">withBackoff nie mit factor&lt;1 aufrufen</inv>
+</invariants>
+<uncertainty>
+  <item why="dynamic dispatch in lib/backoff.ts:19: task(…)" conf="0.2"/>
+</uncertainty>
+</ctx>

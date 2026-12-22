@@ -1,0 +1,13 @@
+<ctx version="1" commit="e0c763a747395387481e93a96561dd76840a5c1f" budget="12000" used="689" hash="blake3:86e764f7e809a696b60e1eb93c40df968e15e35f6504ad07d89da981e1a52508" state="draft">
+<seeds>
+  <seed why="name dispatch in task" conf="0.7">billing/queue.ts:7</seed>
+  <seed why="path in task" conf="1.0">billing/queue.ts:1</seed>
+</seeds>
+<blocks>
+  <block path="billing/queue.ts" lines="1-9" why="seed: name dispatch in task; seed: path in task; used by dispatch" conf="1.0"/>
+  <block path="billing/retry.ts" lines="1-38" why="used by handlers" conf="0.7"/>
+</blocks>
+<uncertainty>
+  <item why="dynamic dispatch in billing/queue.ts:8: handlers[…](…)" conf="0.2"/>
+</uncertainty>
+</ctx>

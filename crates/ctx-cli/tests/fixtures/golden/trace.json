@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "commit": "e0c763a747395387481e93a96561dd76840a5c1f",
+  "state": "final",
+  "budget": 12000,
+  "used": 1156,
+  "hash": "blake3:76657f6bf003851cc30faef1f25b805707a934a6ec2777a510353306f06f6ae0",
+  "seeds": [
+    {
+      "path": "lib/backoff.ts",
+      "line": 24,
+      "symbol": "withBackoff",
+      "why": "traceback frame 1",
+      "conf": 1000
+    },
+    {
+      "path": "billing/retry.ts",
+      "line": 12,
+      "symbol": "RetryPolicy.charge",
+      "why": "traceback frame 2",
+      "conf": 1000
+    }
+  ],
+  "blocks": [
+    {
+      "path": "billing/gateway.ts",
+      "start": 1,
+      "end": 5,
+      "why": "callee of RetryPolicy; callee of RetryPolicy.charge",
+      "conf": 1000,
+      "fp": "2c01ae4aebf0d01fce81f970aee03a37"
+    },
+    {
+      "path": "billing/retry.ts",
+      "start": 1,
+      "end": 38,
+      "why": "seed: traceback frame 2; caller of RetryPolicy.charge; encloses RetryPolicy.charge",
+      "conf": 1000,
+      "fp": "cd67915e5fd560003763f438a2766b16"
+    },
+    {
+      "path": "lib/backoff.ts",
+      "start": 1,
+      "end": 32,
+      "why": "seed: traceback frame 1; callee of withBackoff; imports for withBackoff",
+      "conf": 1000,
+      "fp": "440a3a21b5e4e996d8954a5e076d2959"
+    }
+  ],
+  "tests": [
+    {
+      "path": "billing/retry.test.ts",
+      "start": 1,
+      "end": 12,
+      "why": "covers RetryPolicy.charge; covers chargeAll",
+      "conf": 700,
+      "fp": "ca7b8f2e2366f1c84531573a8561d5d2"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "I-3",
+      "path": "lib/backoff.ts",
+      "symbol": "withBackoff",
+      "fp": "sha1:231c43feec01e32e003282f2c6d9b92d29e9ae21",
+      "text": "withBackoff nie mit factor<1 aufrufen"
+    }
+  ],
+  "uncertainty": [
+    {
+      "why": "dynamic dispatch in lib/backoff.ts:19: task(…)",
+      "conf": 200
+    }
+  ],
+  "dirty": {
+    "trace.txt": "fe2406d1811c671178ce2546009226c3"
+  },
+  "expansions": []
+}

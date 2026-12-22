@@ -93,3 +93,22 @@ impl Sandbox {
 pub fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
+
+/// The fixture project `shop` as a fresh repository.
+pub fn shop() -> Sandbox {
+    fn copy(from: &Path, rel: &str, files: &mut Vec<(String, String)>) {
+        for e in std::fs::read_dir(from).unwrap() {
+            let e = e.unwrap();
+            let name = format!("{rel}{}", e.file_name().to_string_lossy());
+            if e.path().is_dir() {
+                copy(&e.path(), &format!("{name}/"), files);
+            } else {
+                files.push((name, std::fs::read_to_string(e.path()).unwrap().replace("\r\n", "\n")));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    copy(&fixture("shop"), "", &mut files);
+    let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    Sandbox::new(&refs)
+}

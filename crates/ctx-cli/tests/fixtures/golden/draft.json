@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "commit": "e0c763a747395387481e93a96561dd76840a5c1f",
+  "state": "draft",
+  "budget": 12000,
+  "used": 689,
+  "hash": "blake3:86e764f7e809a696b60e1eb93c40df968e15e35f6504ad07d89da981e1a52508",
+  "seeds": [
+    {
+      "path": "billing/queue.ts",
+      "line": 7,
+      "symbol": "dispatch",
+      "why": "name dispatch in task",
+      "conf": 700
+    },
+    {
+      "path": "billing/queue.ts",
+      "line": 1,
+      "symbol": "<module>",
+      "why": "path in task",
+      "conf": 1000
+    }
+  ],
+  "blocks": [
+    {
+      "path": "billing/queue.ts",
+      "start": 1,
+      "end": 9,
+      "why": "seed: name dispatch in task; seed: path in task; used by dispatch",
+      "conf": 1000,
+      "fp": "a4adaba19fa0c05a7b5c5bceb7140052"
+    },
+    {
+      "path": "billing/retry.ts",
+      "start": 1,
+      "end": 38,
+      "why": "used by handlers",
+      "conf": 700,
+      "fp": "cd67915e5fd560003763f438a2766b16"
+    }
+  ],
+  "tests": [],
+  "invariants": [],
+  "uncertainty": [
+    {
+      "why": "dynamic dispatch in billing/queue.ts:8: handlers[…](…)",
+      "conf": 200
+    }
+  ],
+  "dirty": {
+    "trace.txt": "fe2406d1811c671178ce2546009226c3"
+  },
+  "expansions": []
+}

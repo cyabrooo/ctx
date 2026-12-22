@@ -1,0 +1,113 @@
+# Bündelformat, Version 1
+
+`ctx build` schreibt zwei Dateien nach `.ctx/`:
+
+| Datei | Rolle |
+|---|---|
+| `current.json` | Sidecar und maßgebliche Quelle. Enthält alles, auch Fingerabdrücke und den Zustand vor Beginn der Arbeit. |
+| `current.xml` | Lesbare Sicht darauf, nur mit Verweisen. Muss sich Byte für Byte aus dem Sidecar ergeben. |
+
+`ctx build` und `ctx show` geben zusätzlich die **volle Fassung** aus: dieselbe XML-Struktur, jeder Block mit Code
+als CDATA. Das ist der Text, den ein Agent liest, und auf ihn bezieht sich das Budget.
+
+## XML
+
+```xml
+<ctx version="1" commit="…40 Hex…" budget="12000" used="1153" hash="blake3:…">
+<seeds>
+  <seed why="traceback frame 1" conf="1.0">lib/backoff.ts:24</seed>
+</seeds>
+<blocks>
+  <block path="lib/backoff.ts" lines="1-32" why="seed: traceback frame 1" conf="1.0"/>
+</blocks>
+<tests>
+  <block path="billing/retry.test.ts" lines="1-12" why="covers chargeAll" conf="0.7"/>
+</tests>
+<invariants>
+  <inv id="I-3" fp="sha1:…" at="lib/backoff.ts#withBackoff">withBackoff nie mit factor&lt;1 aufrufen</inv>
+</invariants>
+<memory>
+  <note id="M-1" fp="sha1:…" at="pfad#symbol">…</note>
+</memory>
+<uncertainty>
+  <item why="dynamic dispatch in lib/backoff.ts:19: task(…)" conf="0.2"/>
+</uncertainty>
+</ctx>
+```
+
+- Leere Abschnitte entfallen. Blöcke sind nach Pfad und Zeile sortiert, damit Diffs klein bleiben.
+- `lines` ist 1-basiert und einschließlich. `0-0` kündigt eine Datei an, die erst angelegt wird.
+- `state="draft"` am Wurzelelement: Bündel wartet auf den Pflichtschritt von `--expand auto`.
+- `changed="since build"` an einem Block (nur volle Fassung): Der Code wurde seit dem Bau geändert.
+- `hash` ist BLAKE3 über das kompakte Sidecar-JSON mit leerem `hash`-Feld. Er schützt vor versehentlicher und
+  beiläufiger Änderung, ist aber **keine Signatur**: Wer schreiben darf, kann ihn neu berechnen.
+
+## Vertrauen
+
+| Wert | Name | Bedeutung |
+|---|---|---|
+| 1.0 | exakt | Ziel folgt aus der Syntax: gleiche Datei, expliziter Import, `self.x` |
+| 0.7 | aufgelöst | eine Indirektion: Re-Export, erschlossener Typ, Vererbung, Pfadalias, Namenskonvention |
+| 0.4 | abgeleitet | nur der Name passt, im Repository eindeutig |
+| 0.2 | dynamisch | mehrere Kandidaten oder Ziel erst zur Laufzeit bekannt |
+
+Kanten unter 0.4 holen nie Code ins Bündel. Sie stehen unter `<uncertainty>`; was dort nicht hineinpasst, wird als
+„n more“ gezählt. Das Vertrauen eines Blocks ist das schwächste Glied auf dem Weg vom Seed, bei zusammengelegten
+Blöcken das stärkste der Teile. Im Sidecar stehen Werte als Tausendstel (`700` = 0.7).
+
+## Bewertung
+
+`s(x) = 3.0*T + 2.0*F + 1.5*N + 1.0*P + 0.6*B + 0.4*R`
+
+| Signal | Quelle |
+|---|---|
+| T | Traceback-Rahmen, innerster zuerst: 1, 0.8, 0.67, … |
+| F | fehlschlagender Test, übergeben oder aus der Testausgabe gelesen |
+| N | Bezeichner aus der Aufgabe (geteilt durch √Treffer), wörtlich zitierte Meldungen, schwächer: Wörter der Aufgabe in Symbolnamen (höchstens 0.6) |
+| P | Pfad, Zeile oder Symbol in der Aufgabe |
+| B | Datei wurde im selben Commit geändert wie die Seed-Zeilen |
+| R | Datei wurde in den letzten 50 Commits geändert |
+
+Der Aufschluss multipliziert den Wert je Kante mit Kantenart und Vertrauen und dämpft viel benutzten Code. Nachbarn
+unter 20 % des besten Seeds entfallen: Das Bündel wird nicht aufgefüllt, nur weil Budget übrig ist.
+Gerechnet wird ganzzahlig, damit das Ergebnis auf jeder Plattform gleich ist.
+
+## Budget
+
+Geschätzt wird mit 3 Bytes pro Token, ohne Tokenizer und damit offline und deterministisch. An Stichproben aus Django
+und VS Code liegt der Tokenizer `o200k_base` bei gut 4 Bytes pro Token, die Schätzung ist dort also vorsichtig.
+Für Text in nicht-lateinischer Schrift kann sie zu niedrig sein.
+
+Reserven: 15 % Tests, 10 % Invarianten, 5 % Erweiterung. Die ersten beiden fallen zurück, wenn sie nicht gebraucht
+werden, und Seeds dürfen sie nutzen. Die letzten 5 % vergibt nur `ctx expand`. Passen die Seeds nicht, endet
+`ctx build` mit Code 3 und nennt das Mindestbudget.
+
+## Invarianten
+
+Eine Kommentar- oder Docstring-Zeile `@invariant ID: Text` gilt für die umschließende oder direkt folgende
+Definition. `fp` ist SHA-1 über deren Text.
+
+## Konfiguration
+
+`.ctx/config.toml`, alle Angaben optional:
+
+```toml
+budget = 12000
+test = ["python", "-m", "pytest", "-q", "{tests}"]   # Argumentliste, keine Shell
+test_timeout_s = 600
+
+[router]          # Modellnamen für `ctx route`
+small = "…"
+medium = "…"
+large = "…"
+```
+
+## Exit-Codes
+
+| Code | Bedeutung |
+|---|---|
+| 0 | in Ordnung, bei `verify`: grün |
+| 1 | `verify`: rot |
+| 2 | Fehler: Aufruf, Repository, veraltetes oder verändertes Bündel |
+| 3 | Budget zu klein, Mindestbudget steht in der Meldung |
+| 4 | Aufgabe nennt nichts, was im Repository existiert |
