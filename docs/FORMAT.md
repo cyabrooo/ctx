@@ -170,7 +170,18 @@ Zustand, `ctx memory --prune` löscht Ungültiges.
 | `.ctx/memory.json` | Notizen aus `ctx remember`, je mit SHA-1 des Codes, an dem sie hängen | ja, wenn das Team sie teilen soll |
 | `.git/ctx/index.db` | Graph, jederzeit neu baubar | liegt außerhalb des Arbeitsbaums |
 | `.git/ctx/log.jsonl` | Protokoll für `ctx stats` | – |
-| `.git/ctx/receipt.json` | letzter grüner Stand, damit der Stop-Hook ihn nicht noch einmal testet | – |
+| `.git/ctx/receipt.json` | letzter grüner Stand, Grundlage von `ctx verify --status` | – |
+| `.git/ctx/verdict.json` | letztes Ergebnis und der Hash des Stands, für den es gilt | – |
+
+## Endzustand
+
+`ctx verify --status` führt nichts aus und nennt den Stand der Arbeit:
+
+| Ausgabe | Bedeutung | Code |
+|---|---|---|
+| `verified` | Genau dieser Stand hat das ganze Gate mit Tests durchlaufen | 0 |
+| `unverified` | Es gibt Änderungen, für die das nicht gilt, auch wenn der Agent aufhören durfte | 1 |
+| `unchanged` | keine Änderungen seit dem Bündel | 0 |
 
 ## Exit-Codes
 

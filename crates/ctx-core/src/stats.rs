@@ -25,7 +25,7 @@ fn summarize(events: &[Value]) -> Value {
     let mut tasks: Vec<Task> = Vec::new();
     let mut kinds: BTreeMap<String, u64> = BTreeMap::new();
     let mut foreign: BTreeMap<String, u64> = BTreeMap::new();
-    let (mut redirects, mut blocked, mut stop_red, mut acks) = (0u64, 0u64, 0u64, 0u64);
+    let (mut locked, mut blocked, mut stop_red, mut acks) = (0u64, 0u64, 0u64, 0u64);
     for e in events {
         let n = |k: &str| e[k].as_u64().unwrap_or(0);
         let kind = e["event"].as_str().unwrap_or("");
@@ -55,7 +55,7 @@ fn summarize(events: &[Value]) -> Value {
                     *kinds.entry(k.to_owned()).or_default() += 1;
                 }
             }
-            "redirect" => redirects += 1,
+            "locked" => locked += 1,
             "blocked" => blocked += 1,
             "stop_red" => stop_red += 1,
             "ack" => acks += 1,
@@ -80,7 +80,7 @@ fn summarize(events: &[Value]) -> Value {
         "green_first_time": count(&|t| t.verdicts.first() == Some(&true)),
         "green_in_the_end": count(&|t| t.verdicts.last() == Some(&true)),
         "red_reasons": kinds,
-        "searches_redirected": redirects,
+        "searches_locked": locked,
         "foreign_accesses": foreign_total,
         "tasks_with_foreign_access": count(&|t| t.foreign > 0),
         "foreign_top": targets.iter().map(|(t, n)| json!({"target": t, "count": n})).collect::<Vec<_>>(),
@@ -117,17 +117,17 @@ pub fn text(s: &Value) -> String {
         out += &format!("  red: {k:<16} {v}\n");
     }
     out += &format!(
-        "outside the bundle    {} accesses in {} tasks, {} searches redirected\n",
+        "outside the bundle    {} accesses in {} tasks, {} searches denied\n",
         n("foreign_accesses"),
         n("tasks_with_foreign_access"),
-        n("searches_redirected"),
+        n("searches_locked"),
     );
     for t in s["foreign_top"].as_array().into_iter().flatten() {
         let target = t["target"].as_str().unwrap_or("").escape_debug().to_string();
         out += &format!("  {:>4}  {}\n", t["count"], target.chars().take(100).collect::<String>());
     }
     out += &format!(
-        "stop hook             {} blocked, {} given up while red\n\
+        "stop hook             {} blocked, {} ended unverified\n\
          invariants            {} acknowledged\n",
         n("stops_blocked"),
         n("stops_given_up"),
@@ -145,7 +145,7 @@ mod tests {
         let events = [
             json!({"event": "verify", "green": false, "kinds": ["tests_failed"]}), // log starts mid-task
             json!({"event": "build", "used": 1000, "budget": 4000}),
-            json!({"event": "redirect", "target": "grep x"}),
+            json!({"event": "locked", "target": "grep x"}),
             json!({"event": "foreign", "target": "grep x"}),
             json!({"event": "expand", "tokens": 50}),
             json!({"event": "verify", "green": false, "kinds": ["outside_bundle", "tests_failed"]}),
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!((&s["tasks_verified"], &s["green_first_time"]), (&json!(2), &json!(1)));
         assert_eq!(s["green_in_the_end"], json!(2));
         assert_eq!(s["red_reasons"], json!({"outside_bundle": 1, "tests_failed": 2}));
-        assert_eq!((&s["foreign_accesses"], &s["searches_redirected"]), (&json!(1), &json!(1)));
+        assert_eq!((&s["foreign_accesses"], &s["searches_locked"]), (&json!(1), &json!(1)));
         assert!(text(&s).contains("2 tasks, green first time 1, green in the end 2"), "{}", text(&s));
     }
 

@@ -41,3 +41,23 @@ Einwand mit Begründung und was hier tatsächlich gemacht wird.
   nach ihm benannt sind.
 - Höchstens sechs verknüpfte Testdateien sind Pflicht, sonst liefe bei viel benutzten Klassen die halbe Suite. Weitere
   werden gezählt, nicht verschwiegen.
+
+## E5: Suche vollständig sperren (S4)
+
+- **Vorgabe:** Nach dem Bündel ist die Suche vollständig gesperrt, einzige Ausnahme ist der Erweiterungswunsch.
+- **Einwand:** Der Auftrag nennt unter Problem E selbst „Suchsperren teilweise zu breit“. Eine volle Sperre setzt
+  voraus, dass das Bündel richtig liegt. In Runde 1 fehlte in 3 von 20 Dev-Aufgaben die richtige Datei. Dann muss der
+  Agent ein Symbol beim Namen nennen können, das er noch nicht kennt.
+- **Umsetzung:** Wie vorgegeben, ohne Ausnahme für Wiederholung oder nach der ersten Änderung. „Suche“ sind `Grep`,
+  `Glob` und Suchbefehle in Bash. Eine einzelne Datei zu lesen ist keine Suche und bleibt erlaubt, wird aber vermerkt.
+  Sonst wäre ein falsches Bündel eine Sackgasse.
+- **Alternative:** Suche freigeben, sobald ein Erweiterungswunsch nichts gefunden hat. Entscheiden sollte das die
+  Zahl der abgelehnten Suchen in fehlgeschlagenen Läufen, sie wird in S7 berichtet.
+
+## E6: Drei Blockaden und Mindestintervall (S4)
+
+- **Vorgabe:** Höchstens drei Blockaden in Folge, mindestens fünf Sekunden Abstand, Idempotenz über den Diff-Hash.
+- **Umsetzung:** Der Hash umfasst außer den Änderungen auch Commit, Bündel, bestätigte Invarianten und Konfiguration.
+  Der Diff allein reicht nicht: Ein Erweiterungswunsch kann aus Rot Grün machen, ohne dass sich eine Datei ändert.
+- **Lücke, die bleibt:** Lehnt der Benutzer `ctx_seed` ab oder ruft der Agent es nicht auf, gibt es kein Bündel und
+  damit kein Gate. Im Benchmark zählt ein solcher Lauf als `unverified`, nicht als grün.

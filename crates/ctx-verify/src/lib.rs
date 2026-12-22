@@ -15,10 +15,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::time::Duration;
 
 pub use runner::TestRun;
 
 const RECEIPT: &str = "receipt.json";
+const VERDICT: &str = "verdict.json";
 const ARTIFACTS: &str = "artifacts.json";
 /// In the work tree, so that reviewers and CI see what was confirmed and why.
 const ACKS: &str = ".ctx/acks.json";
@@ -75,6 +77,30 @@ struct Receipt {
     tree: String,
 }
 
+/// The last complete check, so that nobody pays twice for the same answer.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Verdict {
+    /// Everything the result depends on, see [`key`].
+    pub key: String,
+    /// End of the check or of the last block because of it, in milliseconds.
+    pub at: u64,
+    pub green: bool,
+    /// Only a human can resolve what is left.
+    pub human: bool,
+    /// The agent was let go although this is red. That is not an approval.
+    pub released: bool,
+    pub text: String,
+}
+
+/// Where the work stands, without running anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Unchanged,
+    Verified,
+    Unverified,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Ack {
     id: String,
@@ -110,7 +136,7 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
                 bundle.commit
             ),
         });
-        return finish(repo, r, None);
+        return finish(repo, &bundle, r, None, !opts.skip_tests);
     }
     if bundle.state == State::Draft {
         r.violations.push(Violation {
@@ -169,16 +195,66 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
         }
     }
     let tree = (!opts.skip_tests).then(|| tree_state(repo, &changed));
-    finish(repo, r, tree)
+    finish(repo, &bundle, r, tree, !opts.skip_tests)
 }
 
-fn finish(repo: &Repo, mut r: Report, tree: Option<String>) -> Result<Report> {
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Hash over the changes and everything else that decides about them: commit, bundle, confirmed
+/// invariants and configuration.
+pub fn key(repo: &Repo, b: &Bundle) -> Result<String> {
+    let mut h = blake3::Hasher::new();
+    for part in [&repo.head()?, &b.hash, &state(repo, b)?, &file_fp(repo, ACKS), &file_fp(repo, config::PATH)]
+    {
+        h.update(format!("{part}\n").as_bytes());
+    }
+    Ok(h.finalize().to_hex().to_string())
+}
+
+pub fn last_verdict(repo: &Repo) -> Option<Verdict> {
+    serde_json::from_str(&std::fs::read_to_string(repo.state_dir.join(VERDICT)).ok()?).ok()
+}
+
+/// Stores the verdict with the current time.
+pub fn keep_verdict(repo: &Repo, v: &mut Verdict) -> Result<()> {
+    v.at = now();
+    std::fs::write(repo.state_dir.join(VERDICT), serde_json::to_string(v)?).context("cannot write verdict")
+}
+
+/// Waits until `gap` has passed since the verdict. A clock that was set back does not make it longer.
+pub fn pause(v: &Verdict, gap: Duration) {
+    let passed = Duration::from_millis(now().saturating_sub(v.at));
+    std::thread::sleep(gap.saturating_sub(passed));
+}
+
+/// Verified is only what passed the whole gate in exactly this state. Everything else that was
+/// changed is unverified, no matter how the session ended.
+pub fn status(repo: &Repo) -> Result<Status> {
+    let b = ctx_core::ops::current(repo)?;
+    Ok(if already_verified(repo, &b)? {
+        Status::Verified
+    } else if changed_paths(repo, &b, &b.commit)?.is_empty() {
+        Status::Unchanged
+    } else {
+        Status::Unverified
+    })
+}
+
+fn finish(repo: &Repo, b: &Bundle, mut r: Report, tree: Option<String>, tested: bool) -> Result<Report> {
     r.violations.sort_by(|a, b| (a.kind, &a.path, &a.detail).cmp(&(b.kind, &b.path, &b.detail)));
     r.green = r.violations.is_empty();
     if let (true, Some(tree)) = (r.green, tree) {
         let receipt = Receipt { base: r.base.clone(), tree };
         std::fs::write(repo.state_dir.join(RECEIPT), serde_json::to_string(&receipt)?)
             .context("cannot write receipt")?;
+    }
+    if tested {
+        let human = |v: &Violation| matches!(v.kind, Kind::InvariantTouched | Kind::TestsMissing);
+        let human = !r.green && r.violations.iter().all(human);
+        let (green, text) = (r.green, r.text());
+        keep_verdict(repo, &mut Verdict { key: key(repo, b)?, at: 0, green, human, released: false, text })?;
     }
     let kinds: BTreeSet<Kind> = r.violations.iter().map(|v| v.kind).collect();
     log::event(

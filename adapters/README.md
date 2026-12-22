@@ -5,7 +5,7 @@ Voraussetzung überall: `ctx` liegt im `PATH`, und `.ctx/config.toml` nennt das 
 
 | Agent | Weg ins Modell | Gate |
 |---|---|---|
-| [Claude Code](#claude-code) | MCP-Server; der PreToolUse-Hook lenkt Suchen aufs Bündel | Stop-Hook |
+| [Claude Code](#claude-code) | MCP-Server; der PreToolUse-Hook sperrt Suchen | Stop-Hook |
 | [Codex und andere CLIs](#codex-und-andere-clis) | MCP-Server und `AGENTS.md`, oder `run.py` mit Bündel im Prompt | Stop-Hook oder `run.py` |
 | [Cursor](#cursor) | Rule-Datei, Bündeldatei, MCP-Server | von Hand oder CI |
 | [Copilot in VS Code](#copilot) | Instructions-Datei, Bündeldatei, MCP-Server | von Hand oder CI |
@@ -25,13 +25,14 @@ Datei gleichen Namens, den Inhalt zusammenführen statt überschreiben.
 Was die Hooks tun:
 
 - **SessionStart** vergisst das Bündel einer früheren Sitzung. Nach `/resume` und Kompaktierung bleibt es aktiv.
-- **PreToolUse** beantwortet eine Suche (`Grep`, oder `grep`, `rg` … in Bash) aus dem Bündel, wenn das Gesuchte dort
-  definiert ist: Er lehnt sie ab und liefert die Trefferzeilen gleich mit. Dieselbe Suche noch einmal läuft durch,
-  ebenso jede, die das Bündel nicht beantworten kann, und jede nach der ersten Änderung. Diese erscheinen im Gate als
-  Fremdzugriff. Ohne aktives Bündel tut der Hook nichts.
-- **Stop** startet `ctx verify`, wenn es ungeprüfte Änderungen gibt, und schickt den Agenten bei Rot zurück. Nach drei
-  Blockaden ohne neue Änderung oder acht insgesamt gibt der Hook auf und meldet dem Benutzer, dass die Arbeit nicht
-  fertig ist. Deshalb startet der Server hier mit `--gate-hook`: Er bittet das Modell nicht mehr um `ctx_verify`, das
+- **PreToolUse** sperrt die Suche (`Grep`, `Glob`, `grep`, `rg`, `find` … in Bash), sobald es ein Bündel gibt. Die
+  Ablehnung nennt die Regel und liefert mit, was das Bündel zum Suchbegriff schon hat. Mehr gibt es nur über
+  `ctx_expand` mit Begründung; sie steht samt Tokens im Protokoll. Einzelne Dateien zu lesen bleibt erlaubt und
+  erscheint im Gate als Fremdzugriff. Ohne aktives Bündel tut der Hook nichts.
+- **Stop** startet `ctx verify`, wenn es ungeprüfte Änderungen gibt, und schickt den Agenten bei Rot zurück. Ein
+  unveränderter Stand wird nicht noch einmal getestet, und zwischen zwei Runden liegen mindestens fünf Sekunden. Nach
+  drei Blockaden hintereinander darf der Agent aufhören; der Hook meldet dann `UNVERIFIED`, und `ctx verify --status`
+  bleibt dabei. Deshalb startet der Server hier mit `--gate-hook`: Er bittet das Modell nicht mehr um `ctx_verify`, das
   wäre eine Runde ohne neue Erkenntnis. Muss nur noch ein Mensch entscheiden (Invariante, fehlendes Testkommando), blockiert er einmal.
 
 ## Codex und andere CLIs

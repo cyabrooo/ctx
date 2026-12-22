@@ -40,7 +40,7 @@ Jede Zeile nennt den Nachweis. Gemessen auf einer VM mit 4 Kernen unter Linux.
 | Kriterium | Ergebnis | Nachweis |
 |---|---|---|
 | MCP-Server mit vier Tools | zwei Protokollgenerationen, gegen offizielle Clients geprüft | `ctx-mcp`, `mcp_*` in `agent.rs` |
-| Claude-Code-Adapter, PreToolUse und Stop | echter Lauf mit echtem Modell | `searches_are_redirected_…`, `stop_*`, [E2E.md](E2E.md) |
+| Claude-Code-Adapter, PreToolUse und Stop | echter Lauf mit echtem Modell | `searches_are_locked_…`, `stop_*`, `after_three_blocks_…`, [E2E.md](E2E.md) |
 | End-to-End-Lauf in allen sechs Adaptern dokumentiert | dokumentiert; **Cursor und Copilot nur simuliert**, Codex und API mit gespieltem Modell | [E2E.md](E2E.md) |
 
 ## M5 – Router und Gedächtnis

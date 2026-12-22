@@ -74,6 +74,9 @@ enum Cmd {
         /// Skip the test run; the report says so
         #[arg(long)]
         no_tests: bool,
+        /// Run nothing, only say whether the current state has passed: verified, unverified or unchanged
+        #[arg(long, conflicts_with_all = ["base", "no_tests"])]
+        status: bool,
     },
     /// Confirm that a touched invariant still holds
     Ack {
@@ -226,7 +229,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 print!("{}", ops::render_added(&repo, &added));
             }
         }
-        Cmd::Verify { base, no_tests } => {
+        Cmd::Verify { status: true, .. } => {
+            let status = ctx_verify::status(&repo)?;
+            println!("{}", serde_json::to_value(status)?.as_str().unwrap_or_default());
+            if status == ctx_verify::Status::Unverified {
+                return Ok(ExitCode::from(exit::RED));
+            }
+        }
+        Cmd::Verify { base, no_tests, .. } => {
             let r = ctx_verify::verify(&repo, &ctx_verify::Options { base, skip_tests: no_tests })?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&r)?);

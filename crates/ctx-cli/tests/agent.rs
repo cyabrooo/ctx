@@ -56,8 +56,30 @@ fn tool(s: &Sandbox, name: &str, args: Value) -> Option<String> {
     Some(o["permissionDecisionReason"].as_str().unwrap().to_string())
 }
 
+/// The hook keeps five seconds between two rounds. Tests move the last one into the past, except
+/// the one that is about the pause.
 fn stop(s: &Sandbox, again: bool) -> Option<Value> {
+    let path = s.path().join(".git/ctx/verdict.json");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let mut v: Value = serde_json::from_str(&text).unwrap();
+        v["at"] = json!(0);
+        std::fs::write(&path, v.to_string()).unwrap();
+    }
     hook(s, "stop", json!({"stop_hook_active": again}))
+}
+
+fn blocked(r: &Option<Value>) -> bool {
+    r.as_ref().is_some_and(|r| r["decision"] == "block")
+}
+
+fn let_go(r: &Option<Value>) -> bool {
+    r.as_ref().is_some_and(|r| {
+        r.get("decision").is_none() && r["systemMessage"].as_str().unwrap().contains("UNVERIFIED")
+    })
+}
+
+fn count(s: &Sandbox, event: &str) -> usize {
+    s.read(".git/ctx/log.jsonl").matches(&format!("\"event\":\"{event}\"")).count()
 }
 
 #[test]
@@ -124,42 +146,49 @@ fn mcp_errors_are_readable_for_the_model() {
 }
 
 #[test]
-fn searches_are_redirected_once_and_then_recorded() {
+fn searches_are_locked_and_only_a_recorded_request_gets_more() {
     let s = ready();
     let grep = json!({"pattern": "withBackoff"});
     assert_eq!(tool(&s, "Grep", grep.clone()), None, "no bundle, no interference");
     s.ctx(0, &["build", "-t", TASK]);
 
-    // The answer is the search result, as far as the bundle has it.
+    // The denial names the rule and the search, and brings what the bundle has.
     let reason = tool(&s, "Grep", grep.clone()).unwrap();
+    assert!(reason.starts_with("ctx [search_locked] Grep withBackoff:"), "{reason}");
     assert!(reason.contains("lib/backoff.ts:") && reason.contains("function withBackoff"), "{reason}");
-    assert!(tool(&s, "Bash", json!({"command": "rg withBackoff"})).is_some());
-    assert!(tool(&s, "Grep", json!({"pattern": r"\bwithBackoff\("})).is_some());
-    // What the bundle does not know or only uses, it cannot answer.
-    assert_eq!(tool(&s, "Grep", json!({"pattern": "setTimeout"})), None);
-    assert_eq!(tool(&s, "Grep", json!({"pattern": "withBackoff|unknownName"})), None);
-    assert_eq!(tool(&s, "Glob", json!({"pattern": "**/*.ts"})), None);
-    assert_eq!(tool(&s, "Grep", json!({"pattern": "x", "path": "lib/backoff.ts"})), None);
-    assert_eq!(tool(&s, "Bash", json!({"command": "ls | grep ts"})), None);
-    assert_eq!(tool(&s, "Bash", json!({"command": "grep x /etc/hosts"})), None);
-
-    // Insisting works, and it shows up in the report. So do reads.
-    assert_eq!(tool(&s, "Grep", grep), None);
-    let abs = s.path().join("ui/button.ts");
-    assert_eq!(tool(&s, "Read", json!({"file_path": abs})), None);
-    assert_eq!(tool(&s, "Read", json!({"file_path": s.path().join("lib/backoff.ts")})), None);
-    let r = s.json(0, &["--json", "verify"]);
-    let w = r["warnings"].to_string();
-    assert!(w.contains("5 accesses") && w.contains("ui/button.ts") && w.contains("Grep withBackoff"), "{w}");
-}
-
-#[test]
-fn after_the_first_change_searching_is_checking() {
-    let s = ready();
-    s.ctx(0, &["build", "-t", TASK]);
-    assert!(tool(&s, "Grep", json!({"pattern": "withBackoff"})).is_some());
+    assert!(reason.contains("ctx_expand"), "{reason}");
+    // Repeating it does not help, nor does a change, nor another tool.
+    assert!(tool(&s, "Grep", grep.clone()).is_some());
     s.write("lib/backoff.ts", &(s.read("lib/backoff.ts") + "// note\n"));
-    assert_eq!(tool(&s, "Bash", json!({"command": "grep -rn withBackoff ."})), None);
+    assert!(tool(&s, "Grep", grep).is_some());
+    assert!(tool(&s, "Grep", json!({"pattern": "setTimeout"})).is_some());
+    assert!(tool(&s, "Glob", json!({"pattern": "**/*.ts"})).is_some());
+    for c in ["rg withBackoff", "grep -rn x .", "find . -name '*.ts'", "git grep x", "ls -lR", "tree ui"] {
+        assert!(tool(&s, "Bash", json!({"command": c})).is_some(), "{c}");
+    }
+    // This is no search of the repository.
+    assert_eq!(tool(&s, "Grep", json!({"pattern": "x", "path": "lib/backoff.ts"})), None);
+    for c in ["ls | grep ts", "grep x /etc/hosts", "ls lib"] {
+        assert_eq!(tool(&s, "Bash", json!({"command": c})), None, "{c}");
+    }
+
+    // The way out is a request, and the log has its reason and its cost.
+    s.ctx(0, &["expand", "--path", "ui/button.ts", "--reason", "shows the delay"]);
+    let log = s.read(".git/ctx/log.jsonl");
+    let expand: Value = log
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|e| e["event"] == "expand")
+        .unwrap();
+    assert_eq!(expand["wish"]["reason"], "shows the delay");
+    assert!(expand["tokens"].as_u64().unwrap() > 0);
+    assert_eq!(count(&s, "locked"), 11);
+
+    // Reading a known file is no search; outside of the bundle the gate reports it.
+    assert_eq!(tool(&s, "Read", json!({"file_path": s.path().join("py/pkg/core.py")})), None);
+    assert_eq!(tool(&s, "Read", json!({"file_path": s.path().join("lib/backoff.ts")})), None);
+    let w = s.json(0, &["--json", "verify"])["warnings"].to_string();
+    assert!(w.contains("1 accesses") && w.contains("py/pkg/core.py"), "{w}");
 }
 
 #[test]
@@ -216,24 +245,80 @@ fn stop_blocks_until_green() {
 
 /// Codex has no limit of its own; without one here, a stuck agent would run forever.
 #[test]
-fn stop_gives_up_loudly_instead_of_looping() {
+fn after_three_blocks_the_agent_is_let_go_unverified() {
     let s = ready();
     s.ctx(0, &["build", "-t", TASK]);
-    let is_block = |r: &Value| r["decision"] == "block";
-    let gave_up = |r: &Value| r["systemMessage"].as_str().is_some_and(|m| m.contains("NOT done"));
-
-    s.write("ui/button.ts", "x\n");
-    assert!(is_block(&stop(&s, false).unwrap()));
-    assert!((0..2).all(|_| is_block(&stop(&s, true).unwrap())));
-    assert!(gave_up(&stop(&s, true).unwrap()), "three blocks without any change");
-    assert!(is_block(&stop(&s, false).unwrap()), "a new turn starts over");
-
-    for i in 1..8 {
+    assert_eq!(s.ctx(0, &["verify", "--status"]), "unchanged\n");
+    for i in 0..3 {
         s.write("ui/button.ts", &format!("x{i}\n"));
-        assert!(is_block(&stop(&s, true).unwrap()), "round {i}");
+        assert!(blocked(&stop(&s, i > 0)), "round {i}");
     }
-    s.write("ui/button.ts", "x9\n");
-    assert!(gave_up(&stop(&s, true).unwrap()), "eight blocks in one turn");
+    s.write("ui/button.ts", "x\n");
+    assert!(let_go(&stop(&s, true)), "a fourth block in a row");
+    assert_eq!(s.ctx(1, &["verify", "--status"]), "unverified\n");
+
+    // Same state, next turn: no new round, and still no approval.
+    assert!(let_go(&stop(&s, false)));
+    s.commit("work"); // the changes are the same, so is the verdict about them
+    assert_eq!(s.ctx(1, &["verify", "--status"]), "unverified\n");
+    s.git(&["reset", "-q", "--soft", "HEAD~1"]);
+
+    // New work is checked again, and only green is verified.
+    s.write("ui/button.ts", "y\n");
+    assert!(blocked(&stop(&s, false)));
+    s.ctx(0, &["expand", "--path", "ui/button.ts", "--reason", "needed"]);
+    assert_eq!(s.ctx(1, &["verify", "--status"]), "unverified\n");
+    assert_eq!(stop(&s, true), None);
+    assert_eq!(s.ctx(0, &["verify", "--status"]), "verified\n");
+    s.write("ui/button.ts", "z\n");
+    assert_eq!(s.ctx(1, &["verify", "--status"]), "unverified\n");
+}
+
+#[test]
+fn the_same_state_is_tested_once() {
+    let s = ready();
+    s.ctx(0, &["build", "-t", TASK]);
+    s.write("ui/button.ts", "x\n");
+    assert!((0..3).all(|i| blocked(&stop(&s, i > 0))));
+    assert!(let_go(&stop(&s, true)));
+    assert_eq!((count(&s, "verify"), count(&s, "blocked"), count(&s, "stop_red")), (1, 3, 1));
+    // Whoever asks explicitly gets a real run.
+    s.ctx(1, &["verify"]);
+    assert_eq!(count(&s, "verify"), 2);
+}
+
+#[test]
+fn two_rounds_are_five_seconds_apart() {
+    let s = ready();
+    s.ctx(0, &["build", "-t", TASK]);
+    s.write("ui/button.ts", "x\n");
+    let start = std::time::Instant::now();
+    let round = |again| blocked(&hook(&s, "stop", json!({"stop_hook_active": again})));
+    assert!(round(false));
+    assert!(start.elapsed().as_secs() < 4, "the first one does not wait");
+    s.write("ui/button.ts", "y\n");
+    assert!(round(true));
+    assert!(start.elapsed().as_millis() >= 5000);
+}
+
+/// Every block says which rule was broken, where, and what to do.
+#[test]
+fn a_block_names_rule_place_and_way_out() {
+    let s = shop();
+    s.write(".ctx/config.toml", "test = [\"git\", \"no-such-command\"]\n");
+    s.commit("config");
+    s.ctx(0, &["build", "-t", TASK]);
+    s.write("ui/button.ts", "x\n");
+    s.write("lib/backoff.ts", &s.read("lib/backoff.ts").replace("let delay = 100", "let delay = 1"));
+    let r = stop(&s, false).unwrap();
+    let reason = r["reason"].as_str().unwrap();
+    for want in [
+        "[outside_bundle] ui/button.ts: changed, but not part of the bundle\n  -> undo it",
+        "[invariant_touched] lib/backoff.ts: withBackoff was changed; it carries invariant I-3",
+        "[tests_failed]: git no-such-command: failed with exit code 1\n  -> fix the code",
+    ] {
+        assert!(reason.contains(want), "{want}\n---\n{reason}");
+    }
 }
 
 #[test]
@@ -254,12 +339,10 @@ fn stop_leaves_human_decisions_to_the_human() {
     let s = shop();
     s.ctx(0, &["build", "-t", TASK]);
     s.write("lib/backoff.ts", &(s.read("lib/backoff.ts") + "// note\n"));
-    assert_eq!(stop(&s, false).unwrap()["decision"], "block");
-    let r = stop(&s, true).unwrap();
-    assert!(
-        r.get("decision").is_none() && r["systemMessage"].as_str().unwrap().contains("tests_missing"),
-        "{r}"
-    );
+    assert!(blocked(&stop(&s, false)));
+    let r = stop(&s, true);
+    assert!(let_go(&r) && r.unwrap()["systemMessage"].as_str().unwrap().contains("tests_missing"));
+    assert_eq!(s.ctx(1, &["verify", "--status"]), "unverified\n");
 }
 
 #[test]

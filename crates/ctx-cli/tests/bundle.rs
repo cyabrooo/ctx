@@ -303,6 +303,7 @@ fn expand_respects_budget_and_staleness() {
     let o = s.ctx_raw(&["expand", "--path", "lib/backoff.ts", "--reason", "x"], "");
     assert_eq!(o.status.code(), Some(3));
     assert_eq!(before, s.read(".ctx/current.json"), "a refused expansion changes nothing");
+    assert!(s.read(".git/ctx/log.jsonl").contains("expand_refused"), "but it is on record");
     s.commit("later");
     s.ctx(2, &["expand", "--path", "ui/button.ts", "--reason", "x"]);
 }

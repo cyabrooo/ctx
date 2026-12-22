@@ -37,13 +37,16 @@ pub fn expand(repo: &Repo, want: Expansion) -> Result<(Bundle, Added)> {
     let mut b = current(repo)?;
     let (g, _) = index::update(repo)?;
     let before = b.used;
-    let added = build::extend(repo, &g, &mut b, want)?;
+    let wish = json!({"reason": want.reason, "paths": want.paths, "symbols": want.symbols});
+    let added = build::extend(repo, &g, &mut b, want).inspect_err(|e| {
+        log::event(repo, "expand_refused", json!({"wish": wish, "error": e.to_string()}));
+    })?;
     b.write(repo)?;
     set_active(repo, Some(&b))?;
     log::event(
         repo,
         "expand",
-        json!({"bundle": b.hash, "tokens": b.used.saturating_sub(before), "blocks": added.blocks.len(),
+        json!({"bundle": b.hash, "wish": wish, "tokens": b.used.saturating_sub(before), "blocks": added.blocks.len(),
                "missing": added.missing.len()}),
     );
     Ok((b, added))

@@ -33,10 +33,17 @@
 - War eine Datei beim Bau des Bündels schon uncommittet verändert und wird danach weiter geändert, vergleicht das Gate
   mit dem Commit und nicht mit dem Zwischenstand.
 - Grün heißt: Die konfigurierten Tests liefen durch. Schlechte Tests machen ein schlechtes Grün.
-- Der Stop-Hook gibt nach drei Blockaden ohne neue Änderung oder acht insgesamt auf. Dann endet die Runde rot, mit einer
-  Meldung an den Benutzer. Ohne diese Grenze liefe ein festgefahrener Agent beliebig lange.
-- Welche Suchen und Lesezugriffe in einem Bash-Befehl stecken, erkennt der Hook nur ungefähr. Python-Einzeiler, Skripte
-  und Unteragenten mit eigenen Werkzeugen sieht er nicht.
+- Der Stop-Hook blockiert höchstens dreimal hintereinander. Danach darf der Agent aufhören, der Stand bleibt
+  `unverified`. Ohne diese Grenze liefe ein festgefahrener Agent beliebig lange.
+- Dasselbe Ergebnis gilt, solange sich Änderungen, Bündel, Bestätigungen und Konfiguration nicht ändern. Ein
+  zufällig roter Test wird vom Hook also nicht wiederholt; `ctx verify` von Hand testet immer neu.
+- Die Suchsperre erkennt Suchen in einem Bash-Befehl nur ungefähr. Python-Einzeiler und Skripte sieht sie nicht. Eine
+  einzelne Datei zu lesen ist erlaubt und wird vermerkt.
+- Gesperrt ist auch die Suche nach Text, den kein Symbol und kein Pfad benennt. Dafür gibt es keinen
+  Erweiterungswunsch; der Agent muss dann Dateien einzeln lesen.
+- Committet der Agent mitten in der Arbeit, gehört das Bündel zu einem alten Commit und die Sperre endet. Das Gate
+  meldet das als `stale_bundle`.
+- Wer einen verpflichtenden Test umbenennt, bekommt `required_test_removed`, auch wenn der Inhalt gleich blieb.
 - Dateien, die während des Testlaufs neu entstehen, rechnet das Gate den Tests zu, nicht dem Agenten.
 - `ctx route` zählt Aufrufer bis zur zweiten Ebene, Seeds ohne Test und Invarianten. Gewichte und Schwellen (25, 60)
   sind gesetzt, nicht gemessen. Kein Adapter wechselt das Modell von selbst.

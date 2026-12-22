@@ -3,27 +3,28 @@
 //! A hook must never break a session: without an active bundle it does nothing, and errors
 //! end with exit code 1, which agents report but do not treat as a block.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use ctx_core::bundle::{Bundle, Source};
 use ctx_core::git::Repo;
 use ctx_core::{log, ops};
-use ctx_verify::{Kind, Options};
+use ctx_verify::{Options, Status};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 const MAX_REASON: usize = 8000;
 /// Not every agent limits how often a stop hook may send it back to work, and each round
-/// costs money. Without a change in between more rounds are pointless anyway.
-const MAX_BLOCKS: usize = 8;
-const MAX_SAME: usize = 3;
+/// costs money.
+const MAX_BLOCKS: usize = 3;
+const MIN_GAP: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Subcommand)]
 pub enum Hook {
     /// Forget the bundle of an earlier session
     SessionStart,
-    /// Point searches to the bundle, record reads outside of it
+    /// Deny searches once there is a bundle, record reads outside of it
     PreToolUse,
     /// Refuse to finish while the gate is red
     Stop,
@@ -74,7 +75,7 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
         _ => return Ok(None),
     };
 
-    let mut redirect = None;
+    let mut denied = None;
     for a in access {
         let places: Vec<Place> = a.paths.iter().map(|p| place(repo, cwd, &b, p)).collect();
         if let Some(pattern) = a.search {
@@ -85,7 +86,7 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
             if !places.is_empty() && !covered && files {
                 log::event(repo, "foreign", json!({"target": a.text}));
             } else if !covered {
-                redirect = Some((a.text, pattern));
+                denied = Some((a.text, pattern));
             }
         } else {
             for p in places {
@@ -95,29 +96,13 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
             }
         }
     }
-    let Some((text, pattern)) = redirect else { return Ok(None) };
-    // The bundle may be wrong: whoever insists gets the search. And after the first change,
-    // searching is checking, not exploring. The gate reports both.
-    let hits = hits(repo, &b, &pattern);
-    if hits.is_empty() || insisted(repo, &text) || !ctx_verify::changed_paths(repo, &b, &b.commit)?.is_empty()
-    {
-        log::event(repo, "foreign", json!({"target": text}));
-        return Ok(None);
-    }
-    log::event(repo, "redirect", json!({"target": text}));
+    let Some((text, pattern)) = denied else { return Ok(None) };
+    log::event(repo, "locked", json!({"target": text}));
     Ok(Some(json!({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": answer(&hits),
+        "permissionDecisionReason": answer(&text, &hits(repo, &b, &pattern)),
     }})))
-}
-
-fn insisted(repo: &Repo, text: &str) -> bool {
-    log::read(repo)
-        .iter()
-        .rev()
-        .take_while(|e| e["event"] != "build")
-        .any(|e| e["event"] == "redirect" && e["target"] == text)
 }
 
 /// Search results from the bundle, or nothing if it cannot answer: every alternative of the pattern
@@ -176,16 +161,23 @@ fn plain(pattern: &str) -> String {
     out
 }
 
-fn answer(hits: &[String]) -> String {
+/// Why the search was denied, what the bundle knows about it, and the only way to more.
+fn answer(search: &str, hits: &[String]) -> String {
     const MAX: usize = 25;
-    let mut s = String::from("Already in the context bundle:\n");
+    let search: String = search.chars().take(200).collect();
+    let mut s =
+        format!("ctx [search_locked] {search}: searching is locked while a context bundle is active.\n");
+    if !hits.is_empty() {
+        s += "The bundle already has:\n";
+    }
     for h in hits.iter().take(MAX) {
         s += &format!("{}\n", h.chars().take(200).collect::<String>());
     }
     if hits.len() > MAX {
         s += &format!("… {} more\n", hits.len() - MAX);
     }
-    s += "If you need places outside the bundle, repeat this exact search: it will run and be recorded.";
+    s += "If something is missing, request it by name with ctx_expand (symbols or paths, and the reason), \
+or run: ctx expand --symbol NAME --reason \"WHY\"";
     clip(s)
 }
 
@@ -257,9 +249,12 @@ fn shell(command: &str) -> Vec<Access> {
                 let paths = owned(args.get(1..).unwrap_or_default());
                 out.push(Access { text, paths, search: Some(first(&args)) });
             }
+            "tree" => out.push(Access { text, paths: owned(&args), search: Some(String::new()) }),
+            "ls" if rest.iter().any(|a| *a == "--recursive" || short_flag(a, 'R')) => {
+                out.push(Access { text, paths: owned(&args), search: Some(String::new()) });
+            }
             "find" => {
                 let end = rest.iter().position(|a| a.starts_with(['-', '(', '!'])).unwrap_or(rest.len());
-                // File names are not in the bundle's text, so this always runs and is only recorded.
                 out.push(Access { text, paths: owned(&rest[..end]), search: Some(String::new()) });
             }
             "cat" | "head" | "tail" | "less" | "more" | "nl" | "bat" => {
@@ -277,6 +272,10 @@ fn shell(command: &str) -> Vec<Access> {
         }
     }
     out
+}
+
+fn short_flag(arg: &str, flag: char) -> bool {
+    arg.starts_with('-') && !arg.starts_with("--") && arg.contains(flag)
 }
 
 /// Splits a command line into simple commands and says whether each one reads from a pipe.
@@ -365,46 +364,61 @@ fn without_heredocs(command: &str) -> String {
 
 fn stop(repo: &Repo, input: &Value) -> Result<Option<Value>> {
     let Some(b) = active(repo)? else { return Ok(None) };
-    if ctx_verify::already_verified(repo, &b)? || ctx_verify::changed_paths(repo, &b, &b.commit)?.is_empty() {
+    if ctx_verify::status(repo)? != Status::Unverified {
         return Ok(None);
     }
-    let r = ctx_verify::verify(repo, &Options::default())?;
-    if r.green {
+    let key = ctx_verify::key(repo, &b)?;
+    let last = ctx_verify::last_verdict(repo);
+    if let Some(v) = &last {
+        ctx_verify::pause(v, MIN_GAP);
+    }
+    // The same state gets the same answer, without another test run.
+    let (mut v, cached) = match last.filter(|v| v.key == key) {
+        Some(v) => (v, true),
+        None => {
+            ctx_verify::verify(repo, &Options::default())?;
+            (ctx_verify::last_verdict(repo).context("the verdict is missing")?, false)
+        }
+    };
+    if v.green {
         return Ok(None);
     }
     // An agent must not confirm invariants or invent a test command. It is told once, so
     // that it can explain itself, and then the decision is up to the user.
-    let state = ctx_verify::state(repo, &b)?;
     let again = input["stop_hook_active"] == true;
-    let blocks = if again { earlier_blocks(repo) } else { Vec::new() };
-    let same = blocks.iter().take_while(|s| **s == state).count();
-    let human = r.violations.iter().all(|v| matches!(v.kind, Kind::InvariantTouched | Kind::TestsMissing));
-    if (human && again) || same >= MAX_SAME || blocks.len() >= MAX_BLOCKS {
-        let why = if human { "needs your decision" } else { "gave up; the work is NOT done" };
-        log::event(repo, "stop_red", json!({"bundle": b.hash, "human": human}));
-        return Ok(Some(json!({"systemMessage": clip(format!("ctx gate {why}. {}", r.text()))})));
+    let blocks = if again { earlier_blocks(repo) } else { 0 };
+    if v.released || (v.human && again) || blocks >= MAX_BLOCKS {
+        let why = if v.human { "it needs your decision" } else { "the work is NOT done" };
+        log::event(repo, "stop_red", json!({"bundle": b.hash, "human": v.human, "repeated": v.released}));
+        v.released = true;
+        ctx_verify::keep_verdict(repo, &mut v)?;
+        return Ok(Some(json!({"systemMessage": clip(format!("ctx gate: UNVERIFIED, {why}. {}", v.text))})));
     }
-    log::event(repo, "blocked", json!({"state": state, "again": again}));
-    let next = if human {
+    ctx_verify::keep_verdict(repo, &mut v)?;
+    log::event(repo, "blocked", json!({"state": key, "again": again, "cached": cached}));
+    let next = if v.human {
         "Only the user can resolve this. Revert the change, or tell them what you changed and what to confirm."
     } else {
         "The task is not done. Fix this, then finish."
     };
-    Ok(Some(json!({"decision": "block", "reason": clip(format!("ctx gate: {}{next}", r.text()))})))
+    Ok(Some(json!({"decision": "block", "reason": clip(format!("ctx gate: {}{next}", v.text))})))
 }
 
-/// States of the work tree at the blocks of the current chain, newest first.
-fn earlier_blocks(repo: &Repo) -> Vec<String> {
-    let mut out = Vec::new();
-    for e in log::read(repo).iter().rev().take_while(|e| e["event"] != "stop_red") {
+/// Blocks in a row, without a green result in between.
+fn earlier_blocks(repo: &Repo) -> usize {
+    let mut n = 0;
+    for e in log::read(repo).iter().rev() {
+        if e["event"] == "stop_red" || (e["event"] == "verify" && e["green"] == true) {
+            break;
+        }
         if e["event"] == "blocked" {
-            out.push(e["state"].as_str().unwrap_or_default().to_string());
+            n += 1;
             if e["again"] == false {
                 break; // the first block of this chain
             }
         }
     }
-    out
+    n
 }
 
 fn clip(mut s: String) -> String {
