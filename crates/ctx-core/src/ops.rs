@@ -7,6 +7,7 @@ use crate::seeds::Request;
 use crate::{config::Config, index, log, tokens};
 use anyhow::{Context, Result, bail};
 use serde_json::json;
+use std::time::Instant;
 
 const DRAFT_NOTE: &str = "\nThis is a draft. Answer once: request missing code with ctx_expand (paths, symbols, reason), \
 or call ctx_expand without paths and symbols to confirm. Work starts with the final bundle.\n";
@@ -14,6 +15,7 @@ or call ctx_expand without paths and symbols to confirm. Work starts with the fi
 const ACTIVE: &str = "active";
 
 pub fn build(repo: &Repo, req: &Request, budget: Option<u32>, auto: bool) -> Result<Bundle> {
+    let start = Instant::now();
     let (g, _) = index::update(repo)?;
     let budget = match budget {
         Some(b) => b,
@@ -28,18 +30,23 @@ pub fn build(repo: &Repo, req: &Request, budget: Option<u32>, auto: bool) -> Res
         repo,
         "build",
         json!({"bundle": b.hash, "budget": b.budget, "used": b.used, "files": files.len(),
-               "seeds": b.seeds.len(), "uncertainty": b.uncertainty.len()}),
+               "seeds": b.seeds.len(), "uncertainty": b.uncertainty.len(), "ms": log::ms(start)}),
     );
     Ok(b)
 }
 
 pub fn expand(repo: &Repo, want: Expansion) -> Result<(Bundle, Added)> {
+    let start = Instant::now();
     let mut b = current(repo)?;
     let (g, _) = index::update(repo)?;
     let before = b.used;
     let wish = json!({"reason": want.reason, "paths": want.paths, "symbols": want.symbols});
     let added = build::extend(repo, &g, &mut b, want).inspect_err(|e| {
-        log::event(repo, "expand_refused", json!({"wish": wish, "error": e.to_string()}));
+        log::event(
+            repo,
+            "expand_refused",
+            json!({"wish": wish, "error": e.to_string(), "ms": log::ms(start)}),
+        );
     })?;
     b.write(repo)?;
     set_active(repo, Some(&b))?;
@@ -47,7 +54,7 @@ pub fn expand(repo: &Repo, want: Expansion) -> Result<(Bundle, Added)> {
         repo,
         "expand",
         json!({"bundle": b.hash, "wish": wish, "tokens": b.used.saturating_sub(before), "blocks": added.blocks.len(),
-               "missing": added.missing.len()}),
+               "missing": added.missing.len(), "ms": log::ms(start)}),
     );
     Ok((b, added))
 }

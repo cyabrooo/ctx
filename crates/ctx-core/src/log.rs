@@ -3,7 +3,7 @@
 use crate::git::Repo;
 use serde_json::{Value, json};
 use std::io::Write;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const FILE: &str = "log.jsonl";
 const MAX_SIZE: u64 = 10 << 20;
@@ -21,6 +21,11 @@ pub fn event(repo: &Repo, kind: &str, mut data: Value) {
     if let Ok(mut f) = file {
         let _ = f.write_all(format!("{data}\n").as_bytes());
     }
+}
+
+/// Milliseconds since `start`, for events that report how long something took.
+pub fn ms(start: Instant) -> u64 {
+    start.elapsed().as_millis() as u64
 }
 
 pub fn read(repo: &Repo) -> Vec<Value> {

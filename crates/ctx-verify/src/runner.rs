@@ -20,6 +20,8 @@ pub struct TestRun {
     pub command: Vec<String>,
     pub passed: bool,
     pub outcome: String,
+    #[serde(skip)]
+    pub ms: u64,
     /// Last lines of stdout and stderr.
     pub output: String,
 }
@@ -92,12 +94,13 @@ fn execute(repo: &Repo, command: Vec<String>, limit: Duration) -> Result<TestRun
     c.args(&command[1..]).current_dir(&repo.root).stdin(Stdio::null()).stdout(file.try_clone()?).stderr(file);
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut c, 0);
+    let start = Instant::now();
     let (passed, outcome) = match c.spawn() {
         Err(e) => (false, format!("cannot start: {e}")),
         Ok(mut child) => wait(&mut child, limit)?,
     };
     let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
-    Ok(TestRun { command, passed, outcome, output: tail(&text) })
+    Ok(TestRun { command, passed, outcome, ms: start.elapsed().as_millis() as u64, output: tail(&text) })
 }
 
 fn wait(child: &mut Child, limit: Duration) -> Result<(bool, String)> {

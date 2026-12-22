@@ -27,7 +27,7 @@ python bench/common.py                      # Projekte holen und einrichten, ca.
 python bench/check.py                       # alle Aufgaben: vorher rot, nachher grün? ca. 1 min
 python bench/retrieval.py test              # Teil 1: Findet das Bündel die richtigen Dateien? ohne Modell, ca. 1 min
 python bench/run.py --model MODELL --budget 5 --out work/neu.jsonl     # Teil 2: Agent, alle Arme
-python bench/report.py bench/work/neu.jsonl
+python bench/report.py                      # Bericht zu Runde 1
 python -m unittest discover -s bench        # Tests der Statistik
 ```
 
@@ -36,19 +36,43 @@ keinen Lauf mehr, wenn das Geldlimit erreicht werden könnte, und setzt einen ab
 
 ## Arme
 
-| | `plain` | `bundle` | `ctx` |
+| | `baseline` | `prompt` | `mcp` |
 |---|---|---|---|
-| Modell, Commit, Aufgabe, Limits | gleich | gleich | gleich |
-| zusätzlich | – | das Bündel steht im Prompt | die Dateien aus [adapters/claude](../adapters/claude/files) |
+| Modell, Commit, Aufgabe, Limits, eingebaute Werkzeuge | gleich | gleich | gleich |
+| zusätzlich | – | das Bündel steht im Prompt | die Dateien aus [adapters/claude](../adapters/claude/files), vier ctx-Werkzeuge |
 
-`bundle` misst den Wert des Bündels allein, `ctx` den ganzen Adapter mit MCP-Server und Hooks. Dort nennt der
-Aufgabentext ctx nicht. Gemessen wird also auch, ob der Agent es von selbst richtig benutzt. `bundle` hat kein Gate.
+In Runde 1 hießen sie `plain`, `bundle` und `ctx`. `prompt` misst den Wert des Bündels allein, `mcp` den ganzen Adapter
+mit MCP-Server, Suchsperre und Gate. Dort nennt der Aufgabentext ctx nicht. Gemessen wird also auch, ob der Agent es von
+selbst richtig benutzt. `prompt` hat während der Arbeit kein Gate; `ctx verify` läuft einmal danach.
 
-## Messgrößen
+## Ausgang eines Laufs
 
-- **Erfolg**: Die Tests der echten Lösung laufen nach dem Lauf durch.
-- **Tokens**: alles, was das Modell verarbeitet hat, einschließlich der aus dem Cache gelesenen. Diese sind billiger,
-  deshalb stehen die Kosten daneben.
+| | Agent kam selbst zum Ende | Tests der echten Lösung | Gate |
+|---|---|---|---|
+| `success` | ja | grün | grün; `baseline` hat keins |
+| `unverified` | ja | grün | rot, oder es gab kein Bündel |
+| `fail` | ja | rot | egal |
+| `abort` | nein: Zeit, Geld oder Fehler | egal | egal |
+
+Das eigene Gate entscheidet also nie über den Erfolg. Alle vier Ausgänge gehen mit ihren Kosten in die Auswertung ein.
+
+## Kosten
+
+[ledger.py](ledger.py) rechnet jeden Lauf aus den einzelnen Modellantworten zusammen: Input, Output, Cache-Read und
+Cache-Write, je mit Listenpreis. Damit sind auch abgebrochene Läufe erfasst, für die es keine Endabrechnung gibt. Jede
+Ergebniszeile enthält alle Runden, die Summe ist also ohne das Rohprotokoll nachrechenbar. Zur Kontrolle vergleicht
+`run.py` sie mit der Endabrechnung von Claude Code (`bill_difference`).
+
+- `usd_after_block`: Kosten aller Runden nach der ersten Blockade, also was das Gate an Modellarbeit auslöst.
+- `gate`: Bündel, Erweiterungen (auch abgelehnte, mit Grund), gesperrte Suchen, Blockaden, Prüfungen, mit Tokens und
+  Millisekunden.
+- `agent_seconds`: Laufzeit ohne die Prüfungen, `seconds` mit.
+
+**Grenzen:** Wird ein Lauf mitten in einer Antwort abgebrochen, zählt sie mit ihrem Input; ihr Output ist unbekannt.
+Rechenzeit von ctx hat keinen Preis und steht nur als Zeit da. Die Preise sind Listenpreise, nicht die eines Vertrags.
+
+## Weitere Messgrößen
+
 - **Gesehene Dateien**: gelesen, geändert, in einem Befehl genannt oder im Bündel enthalten. Trefferlisten von Suchen
   zählen nicht mit. Das begünstigt den Arm ohne Bündel.
 - **Falsche Dateien**: gesehen, aber von der echten Lösung nicht geändert. Eine Datei kann trotzdem nützlich gewesen

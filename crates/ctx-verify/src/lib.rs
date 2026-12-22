@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub use runner::TestRun;
 
@@ -61,6 +61,8 @@ pub struct Report {
     pub violations: Vec<Violation>,
     pub warnings: Vec<String>,
     pub tests: Vec<TestRun>,
+    #[serde(skip)]
+    start: Instant,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -125,6 +127,7 @@ pub fn verify(repo: &Repo, opts: &Options) -> Result<Report> {
         violations: Vec::new(),
         warnings: Vec::new(),
         tests: Vec::new(),
+        start: Instant::now(),
     };
     if bundle.commit != base {
         r.violations.push(Violation {
@@ -260,7 +263,8 @@ fn finish(repo: &Repo, b: &Bundle, mut r: Report, tree: Option<String>, tested: 
     log::event(
         repo,
         "verify",
-        json!({"bundle": r.bundle, "green": r.green, "kinds": kinds, "changed": r.changed.len()}),
+        json!({"bundle": r.bundle, "green": r.green, "kinds": kinds, "changed": r.changed.len(),
+               "ms": log::ms(r.start), "tests_ms": r.tests.iter().map(|t| t.ms).sum::<u64>()}),
     );
     Ok(r)
 }
