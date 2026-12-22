@@ -68,7 +68,7 @@ fn violation_2_ignored_relevance() {
     // Body only: allowed, but the reader is told.
     edit(&s, "py/pkg/core.py", "return sum(lines)", "return sum(list(lines))");
     let r = verify(&s, 0);
-    assert!(r["warnings"][0].as_str().unwrap().contains("far/user.py is not in the bundle"), "{r}");
+    assert!(r["warnings"][0].as_str().unwrap().contains("outside the bundle: far/user.py"), "{r}");
 
     // New signature: the unseen caller is a violation.
     edit(&s, "py/pkg/core.py", "def total(lines):", "def total(lines, tax):");

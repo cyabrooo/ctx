@@ -1,0 +1,31 @@
+{
+  "django": {
+    "url": "https://github.com/django/django.git",
+    "head": "75c356457b9c742933124e6dc2eb7422135c5c30",
+    "since": "2025-10-01",
+    "message": "^Fixed #\\d+",
+    "source": "^django/.*\\.py$",
+    "test": "^tests/.*test[^/]*\\.py$",
+    "other": "^(docs/|tests/|AUTHORS$)",
+    "setup_files": [],
+    "setup": [["{venv}/bin/pip", "install", "-q", "asgiref==3.12.1", "sqlparse==0.5.5"]],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/app/test_x.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nlabels=$(for f in \"$@\"; do echo \"$f\" | sed -e 's#^\\./##' -e 's#^tests/##' -e 's#\\.py$##' -e 's#/#.#g'; done)\ncd tests && exec {venv}/bin/python -W ignore runtests.py --parallel 1 $labels\n",
+    "links": []
+  },
+  "hono": {
+    "url": "https://github.com/honojs/hono.git",
+    "head": "602ee7762c7fe2e1152a64ab963fdd38f190c0a7",
+    "since": "2025-10-01",
+    "message": "^fix[(:]",
+    "source": "^src/.*\\.tsx?$",
+    "test": "^src/.*\\.test\\.tsx?$",
+    "other": "^(docs/|README\\.md$)",
+    "setup_files": ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
+    "setup": [
+      ["npm", "install", "--silent", "--prefix", "{cache}/pnpm", "pnpm@12.6.0"],
+      ["{cache}/pnpm/node_modules/.bin/pnpm", "install", "--frozen-lockfile", "--ignore-scripts"]
+    ],
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests src/x.test.ts ...\nexec node_modules/.bin/vitest run --project main --coverage.enabled=false \"$@\"\n",
+    "links": ["node_modules"]
+  }
+}

@@ -9,7 +9,12 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The order is fixed: clients cache the list, and prompts that contain it.
-pub fn list() -> Value {
+pub fn list(gate_hook: bool) -> Value {
+    let verify = if gate_hook {
+        "Checks all changes against the bundle and runs the tests. Runs by itself when you stop."
+    } else {
+        "Checks all changes against the bundle and runs the tests. RED means not done: fix what it lists and call it again."
+    };
     let strings = |d: &str| json!({"type": "array", "items": {"type": "string"}, "description": d});
     let string = |d: &str| json!({"type": "string", "description": d});
     let object = |props: Value, required: &[&str]| json!({"type": "object", "properties": props, "required": required, "additionalProperties": false});
@@ -54,8 +59,7 @@ pub fn list() -> Value {
         {
             "name": "ctx_verify",
             "title": "Check the finished work",
-            "description": "Checks all changes against the bundle and runs the tests. RED means not done: fix what it \
-    lists and call it again.",
+            "description": verify,
             "inputSchema": object(json!({
                 "base": string("Commit the bundle was built at, only if you have already committed the work"),
             }), &[]),

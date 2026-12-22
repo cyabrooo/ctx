@@ -109,6 +109,7 @@ large = "…"
 | Datei | Inhalt | Committen? |
 |---|---|---|
 | `.ctx/acks.json` | bestätigte Invarianten mit Begründung und Fingerabdruck des bestätigten Codes | ja, die CI braucht sie |
+| `.ctx/memory.json` | Notizen aus `ctx remember`, je mit SHA-1 des Codes, an dem sie hängen | ja, wenn das Team sie teilen soll |
 | `.git/ctx/index.db` | Graph, jederzeit neu baubar | liegt außerhalb des Arbeitsbaums |
 | `.git/ctx/log.jsonl` | Protokoll für `ctx stats` | – |
 | `.git/ctx/receipt.json` | letzter grüner Stand, damit der Stop-Hook ihn nicht noch einmal testet | – |

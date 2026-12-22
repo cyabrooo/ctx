@@ -5,11 +5,12 @@
 
 use anyhow::Result;
 use clap::Subcommand;
-use ctx_core::bundle::Bundle;
+use ctx_core::bundle::{Bundle, Source};
 use ctx_core::git::Repo;
 use ctx_core::{log, ops};
 use ctx_verify::{Kind, Options};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
 const MAX_REASON: usize = 8000;
@@ -58,12 +59,16 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
     let access = match tool {
         "Grep" | "Glob" => {
             let paths = args["path"].as_str().map(|p| vec![p.to_string()]).unwrap_or_default();
-            let text = format!("{tool} {}", args["pattern"].as_str().unwrap_or_default());
-            vec![Access { text, paths, search: true }]
+            let pattern = args["pattern"].as_str().unwrap_or_default();
+            vec![Access {
+                text: format!("{tool} {pattern}"),
+                paths,
+                search: Some(if tool == "Grep" { pattern.into() } else { String::new() }),
+            }]
         }
         "Read" => {
             let path = args["file_path"].as_str().unwrap_or_default().to_string();
-            vec![Access { text: String::new(), paths: vec![path], search: false }]
+            vec![Access { text: String::new(), paths: vec![path], search: None }]
         }
         "Bash" => shell(args["command"].as_str().unwrap_or_default()),
         _ => return Ok(None),
@@ -72,11 +77,15 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
     let mut redirect = None;
     for a in access {
         let places: Vec<Place> = a.paths.iter().map(|p| place(repo, cwd, &b, p)).collect();
-        if a.search {
+        if let Some(pattern) = a.search {
             // Without a path the search covers the work tree.
             let covered = !places.is_empty() && places.iter().all(|p| !matches!(p, Place::Foreign(_)));
-            if !covered {
-                redirect = Some(a.text);
+            // Looking into one particular file is reading, not exploring.
+            let files = places.iter().all(|p| matches!(p, Place::Foreign(f) if repo.root.join(f).is_file()));
+            if !places.is_empty() && !covered && files {
+                log::event(repo, "foreign", json!({"target": a.text}));
+            } else if !covered {
+                redirect = Some((a.text, pattern));
             }
         } else {
             for p in places {
@@ -86,10 +95,12 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
             }
         }
     }
-    let Some(text) = redirect else { return Ok(None) };
+    let Some((text, pattern)) = redirect else { return Ok(None) };
     // The bundle may be wrong: whoever insists gets the search. And after the first change,
     // searching is checking, not exploring. The gate reports both.
-    if insisted(repo, &text) || !ctx_verify::changed_paths(repo, &b, &b.commit)?.is_empty() {
+    let hits = hits(repo, &b, &pattern);
+    if hits.is_empty() || insisted(repo, &text) || !ctx_verify::changed_paths(repo, &b, &b.commit)?.is_empty()
+    {
         log::event(repo, "foreign", json!({"target": text}));
         return Ok(None);
     }
@@ -97,7 +108,7 @@ fn pre_tool_use(repo: &Repo, cwd: &Path, input: &Value) -> Result<Option<Value>>
     Ok(Some(json!({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": overview(&b),
+        "permissionDecisionReason": answer(&hits),
     }})))
 }
 
@@ -109,16 +120,72 @@ fn insisted(repo: &Repo, text: &str) -> bool {
         .any(|e| e["event"] == "redirect" && e["target"] == text)
 }
 
-fn overview(b: &Bundle) -> String {
-    let mut s = String::from("The context bundle of this task already contains the relevant code:\n");
-    for x in b.all_blocks() {
-        s += &format!("- {}:{}-{} ({})\n", x.path, x.start, x.end, x.why);
+/// Search results from the bundle, or nothing if it cannot answer: every alternative of the pattern
+/// must be a name the bundle defines, or a phrase that occurs in it. A mere use of a name is no
+/// answer, because the search is probably after its definition.
+fn hits(repo: &Repo, b: &Bundle, pattern: &str) -> Vec<String> {
+    let src = Source::new(repo);
+    let lines: Vec<(String, u32, String)> = b
+        .all_blocks()
+        .filter(|x| !x.is_planned())
+        .flat_map(|x| {
+            let text = src.text(&x.path, x.start, x.end);
+            let numbered = (x.start..).zip(text.split('\n'));
+            numbered.map(|(n, l)| (x.path.clone(), n, l.to_string())).collect::<Vec<_>>()
+        })
+        .collect();
+    let mut found = BTreeSet::new();
+    for part in plain(pattern).split('|') {
+        let part = part.trim_matches([' ', '(', ')', '^', '$', ':']);
+        let name = DEFINING.iter().find_map(|d| part.strip_prefix(d)).unwrap_or(part).trim();
+        let is_name = name.len() >= 3 && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+        let known = if is_name { lines.iter().any(|l| defines(&l.2, name)) } else { part.contains(' ') };
+        let before = found.len();
+        if known {
+            found.extend((0..lines.len()).filter(|&i| lines[i].2.contains(part)));
+        }
+        if found.len() == before {
+            return Vec::new();
+        }
     }
-    for u in &b.uncertainty {
-        s += &format!("- uncertain: {}\n", u.why);
+    found.into_iter().map(|i| format!("{}:{}:{}", lines[i].0, lines[i].1, lines[i].2)).collect()
+}
+
+const DEFINING: [&str; 9] =
+    ["def ", "class ", "function ", "const ", "let ", "var ", "interface ", "type ", "enum "];
+
+fn defines(line: &str, name: &str) -> bool {
+    line.match_indices(name).any(|(i, _)| {
+        let (before, after) = (&line[..i], &line[i + name.len()..]);
+        !after.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+            && (DEFINING.iter().any(|d| before.ends_with(d))
+                || before.trim().is_empty() && after.trim_start().starts_with(['=', ':']))
+    })
+}
+
+/// The pattern without anchors and classes such as `\b`; `\|` and `\(` keep their character.
+fn plain(pattern: &str) -> String {
+    let mut chars = pattern.chars();
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => out.extend(chars.next().filter(|c| !c.is_alphanumeric())),
+            c => out.push(c),
+        }
     }
-    s += "Use it (ctx_read shows it again). Missing something? Call ctx_expand with a symbol or path and a reason. \
-If you do not know the name, repeat this exact search: it will run and be recorded as access outside the bundle.";
+    out
+}
+
+fn answer(hits: &[String]) -> String {
+    const MAX: usize = 25;
+    let mut s = String::from("Already in the context bundle:\n");
+    for h in hits.iter().take(MAX) {
+        s += &format!("{}\n", h.chars().take(200).collect::<String>());
+    }
+    if hits.len() > MAX {
+        s += &format!("… {} more\n", hits.len() - MAX);
+    }
+    s += "If you need places outside the bundle, repeat this exact search: it will run and be recorded.";
     clip(s)
 }
 
@@ -160,7 +227,8 @@ fn normal(p: &Path) -> PathBuf {
 struct Access {
     text: String,
     paths: Vec<String>,
-    search: bool,
+    /// The pattern, if this is a search.
+    search: Option<String>,
 }
 
 /// Finds searches and file reads in a command line. A heuristic, not a shell: what it does
@@ -177,29 +245,32 @@ fn shell(command: &str) -> Vec<Access> {
         }
         let args: Vec<&str> = rest.iter().copied().filter(|a| !a.starts_with('-')).collect();
         let owned = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let first = |v: &[&str]| v.first().copied().unwrap_or_default().to_string();
         let text = words.join(" ");
         match name {
             // Behind a pipe these filter the output of another command.
             "grep" | "egrep" | "fgrep" | "rg" | "ag" | "ack" | "git grep" if !piped => {
                 let paths = owned(args.get(1..).unwrap_or_default());
-                out.push(Access { text, paths, search: true });
+                out.push(Access { text, paths, search: Some(first(&args)) });
             }
             "fd" | "fdfind" => {
-                out.push(Access { text, paths: owned(args.get(1..).unwrap_or_default()), search: true })
+                let paths = owned(args.get(1..).unwrap_or_default());
+                out.push(Access { text, paths, search: Some(first(&args)) });
             }
             "find" => {
                 let end = rest.iter().position(|a| a.starts_with(['-', '(', '!'])).unwrap_or(rest.len());
-                out.push(Access { text, paths: owned(&rest[..end]), search: true });
+                // File names are not in the bundle's text, so this always runs and is only recorded.
+                out.push(Access { text, paths: owned(&rest[..end]), search: Some(String::new()) });
             }
             "cat" | "head" | "tail" | "less" | "more" | "nl" | "bat" => {
                 let files = args.iter().copied().filter(|a| a.contains(['.', '/'])).collect::<Vec<_>>();
-                out.push(Access { text: String::new(), paths: owned(&files), search: false });
+                out.push(Access { text: String::new(), paths: owned(&files), search: None });
             }
             "sed" | "awk" => {
                 out.push(Access {
                     text: String::new(),
                     paths: owned(args.get(1..).unwrap_or_default()),
-                    search: false,
+                    search: None,
                 });
             }
             _ => {}
@@ -353,11 +424,11 @@ mod tests {
     use super::*;
 
     fn searches(c: &str) -> Vec<Vec<String>> {
-        shell(c).into_iter().filter(|a| a.search).map(|a| a.paths).collect()
+        shell(c).into_iter().filter(|a| a.search.is_some()).map(|a| a.paths).collect()
     }
 
     fn reads(c: &str) -> Vec<String> {
-        shell(c).into_iter().filter(|a| !a.search).flat_map(|a| a.paths).collect()
+        shell(c).into_iter().filter(|a| a.search.is_none()).flat_map(|a| a.paths).collect()
     }
 
     #[test]

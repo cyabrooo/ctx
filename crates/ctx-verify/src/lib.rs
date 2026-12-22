@@ -311,9 +311,18 @@ fn relevance(b: &Bundle, old: &Graph, new: &Graph, changed: &BTreeSet<String>, r
             }
         }
     }
-    for (from, symbols) in unseen {
-        let list: Vec<&str> = symbols.iter().map(String::as_str).collect();
-        r.warnings.push(format!("{from} is not in the bundle and uses changed code: {}", list.join(", ")));
+    if !unseen.is_empty() {
+        // One line: a hint for the reviewer, not a list of things to do.
+        let list: Vec<String> = unseen
+            .iter()
+            .take(5)
+            .map(|(from, s)| format!("{from} ({})", s.iter().take(3).cloned().collect::<Vec<_>>().join(", ")))
+            .collect();
+        let more = unseen.len().checked_sub(6).map_or(String::new(), |n| format!(" and {} more", n + 1));
+        r.warnings.push(format!(
+            "changed code with an unchanged signature is also used outside the bundle: {}{more}",
+            list.join(", ")
+        ));
     }
 }
 

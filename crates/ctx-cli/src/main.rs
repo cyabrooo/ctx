@@ -7,7 +7,7 @@ use ctx_core::alloc::BudgetTooSmall;
 use ctx_core::build::NoSeeds;
 use ctx_core::bundle::{Bundle, Expansion};
 use ctx_core::seeds::Request;
-use ctx_core::{git::Repo, index, ops};
+use ctx_core::{config::Config, git::Repo, index, memory, ops, route, stats};
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -81,8 +81,29 @@ enum Cmd {
         #[arg(long)]
         reason: String,
     },
+    /// Blast radius of the current bundle, with a model and effort for each step
+    Route,
+    /// Attach a note to code; it is dropped from bundles as soon as that code changes
+    Remember {
+        /// path#symbol
+        #[arg(long, value_name = "PLACE")]
+        at: String,
+        text: String,
+    },
+    /// List notes and whether they still match the code
+    Memory {
+        /// Delete the notes that do not
+        #[arg(long)]
+        prune: bool,
+    },
+    /// Summarize the local log: bundle sizes, expansions, verdicts, searches outside the bundle
+    Stats,
     /// MCP server on stdin and stdout
-    Mcp,
+    Mcp {
+        /// The agent runs `ctx hook stop`: do not ask the model to call ctx_verify
+        #[arg(long)]
+        gate_hook: bool,
+    },
     /// Hooks for coding agents, see adapters/
     Hook {
         #[command(subcommand)]
@@ -143,8 +164,9 @@ fn main() -> ExitCode {
 fn run(cli: Cli) -> Result<ExitCode> {
     match cli.cmd {
         // Both must also work where there is no repository.
-        Cmd::Mcp => {
-            ctx_mcp::serve(&cli.dir, std::io::stdin().lock(), std::io::stdout().lock())?;
+        Cmd::Mcp { gate_hook } => {
+            let opts = ctx_mcp::Options { dir: &cli.dir, gate_hook };
+            ctx_mcp::serve(opts, std::io::stdin().lock(), std::io::stdout().lock())?;
             return Ok(ExitCode::SUCCESS);
         }
         Cmd::Hook { event } => {
@@ -216,7 +238,42 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 println!("acknowledged {id} at {place}");
             }
         }
-        Cmd::Mcp | Cmd::Hook { .. } => unreachable!("handled above"),
+        Cmd::Route => {
+            let b = ops::current(&repo)?;
+            let (g, _) = index::update(&repo)?;
+            let r = route::route(&g, &b, &Config::load(&repo.root)?.router);
+            print!("{}", if cli.json { serde_json::to_string_pretty(&r)? + "\n" } else { r.text() });
+        }
+        Cmd::Remember { at, text } => {
+            let (g, _) = index::update(&repo)?;
+            let n = memory::remember(&repo, &g, &at, &text)?;
+            println!("{} at {}#{}", n.id, n.path, n.symbol);
+        }
+        Cmd::Memory { prune } => {
+            let (g, _) = index::update(&repo)?;
+            if prune {
+                for n in memory::prune(&repo, &g)? {
+                    println!("deleted {} at {}#{}: {}", n.id, n.path, n.symbol, n.text);
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            let notes = memory::list(&repo, &g)?;
+            if cli.json {
+                let v: Vec<_> =
+                    notes.iter().map(|(n, s)| serde_json::json!({"note": n, "state": s})).collect();
+                println!("{}", serde_json::to_string_pretty(&v)?);
+            } else {
+                for (n, s) in notes {
+                    let s = format!("{s:?}").to_lowercase();
+                    println!("{:<5} {s:<9} {}#{}: {}", n.id, n.path, n.symbol, n.text);
+                }
+            }
+        }
+        Cmd::Stats => {
+            let s = stats::of(&repo);
+            print!("{}", if cli.json { format!("{s:#}\n") } else { stats::text(&s) });
+        }
+        Cmd::Mcp { .. } | Cmd::Hook { .. } => unreachable!("handled above"),
     }
     Ok(ExitCode::SUCCESS)
 }

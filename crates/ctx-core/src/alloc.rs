@@ -299,8 +299,18 @@ pub fn allocate(
         .collect();
     for n in notes {
         let node = g.file(&n.path).and_then(|f| g.find_symbol(f, &n.symbol));
-        if let Some(r) = node.filter(|x| node_fp(g, src, *x) == n.fp).and_then(|x| rank.get(&x)) {
+        let Some(r) = node.and_then(|x| rank.get(&x)) else { continue };
+        if memory::state(g, src, n) == memory::State::Valid {
             invs.push((*r, n.clone(), true));
+            continue;
+        }
+        // The code moved on. That somebody once knew something is worth a hint, its text is not.
+        let why = format!("note {} on {}#{} is outdated, the code has changed", n.id, n.path, n.symbol);
+        let d = Doubt { why, conf: DYNAMIC };
+        let len = render_doubt(&d).len();
+        if used + layout.bytes() + len <= spendable {
+            used += len;
+            doubts.push(d);
         }
     }
     invs.sort_by(|a, b| (a.0, &a.1.id).cmp(&(b.0, &b.1.id)));

@@ -1,4 +1,4 @@
 [mcp_servers.ctx]
 command = "ctx"
-args = ["mcp"]
+args = ["mcp", "--gate-hook"]
 tool_timeout_sec = 900

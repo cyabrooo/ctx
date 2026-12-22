@@ -1,0 +1,301 @@
+[
+ {
+  "id": "django-f608b240",
+  "project": "django",
+  "base": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
+  "fix": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
+  "text": "Preserved unrelated deferred SQL when removing unique_together.",
+  "gold": [
+   "django/db/backends/base/schema.py"
+  ],
+  "test_files": [
+   "tests/migrations/test_operations.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-6fa1a5a5",
+  "project": "django",
+  "base": "27c5302811c4141416842c28ab675a35681187b4",
+  "fix": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
+  "text": "Fixed timesince() and timeuntil() when the pivot falls in February of a leap year.\n\nThe pivot always treated February as having 28 days, which could\novercount the remaining time by one day.\n\nThank you Kgian for the review.",
+  "gold": [
+   "django/utils/timesince.py"
+  ],
+  "test_files": [
+   "tests/utils_tests/test_timesince.py"
+  ],
+  "output": "======================================================================\nFAIL: test_end_of_february_pivot (utils_tests.test_timesince.TZAwareTimesinceTests.test_end_of_february_pivot) (year=2016)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/utils_tests/test_timesince.py\", line 174, in test_end_of_february_pivot\n    self.assertEqual(timesince(start, end), expected)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '1\\xa0month, 2\\xa0weeks' != '1\\xa0month, 1\\xa0week'\n- 1 month, 2 weeks\n?          ^     -\n+ 1 month, 1 week\n?          ^\n\n\n======================================================================\nFAIL: test_end_of_february_pivot (utils_tests.test_timesince.TimesinceTests.test_end_of_february_pivot) (year=2016)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/utils_tests/test_timesince.py\", line 174, in test_end_of_february_pivot\n    self.assertEqual(timesince(start, end), expected)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '1\\xa0month, 2\\xa0weeks' != '1\\xa0month, 1\\xa0week'\n- 1 month, 2 weeks\n?          ^     -\n+ 1 month, 1 week\n?          ^\n\n\n----------------------------------------------------------------------\nRan 40 tests in 0.018s\n\nFAILED (failures=2)\nDestroying test database for alias 'default'...",
+  "kind": "trace"
+ },
+ {
+  "id": "django-ef019622",
+  "project": "django",
+  "base": "de37857e23ad9852f0df343ffb38a69683fd0691",
+  "fix": "ef0196228539ed15c84f3d84c0ce902839c83d33",
+  "text": "Added a depth argument to the naturaltime template filter.\n\nThank you to Jonathan Biemond and Johannes Maron for the reviews.",
+  "gold": [
+   "django/contrib/humanize/templatetags/humanize.py"
+  ],
+  "test_files": [
+   "tests/humanize_tests/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-de37857e",
+  "project": "django",
+  "base": "e41329dc67c94a21290ba66f846ff12b0a2f958d",
+  "fix": "de37857e23ad9852f0df343ffb38a69683fd0691",
+  "text": "Made handling of NULL values in __in lookups consistent.\n\nModified db.models.sql.query.Query.build_filter() to set require_outer\nto True when lookup_type is \"in\" and condition contains None.\nAdded attribute rhs_contains_none to db.models.lookups.In.\nModified db.models.lookups.In.get_prep_lookup() to set\nself.rhs_contains_none to True when rhs contains None.\nModified db.models.lookups.In.as_sql() to add \"OR {lhs} IS NULL\" when\nrhs contains None.",
+  "gold": [
+   "django/db/models/lookups.py",
+   "django/db/models/sql/query.py"
+  ],
+  "test_files": [
+   "tests/lookup/tests.py"
+  ],
+  "output": "======================================================================\nFAIL: test_in_append_or_isnull (lookup.tests.LookupTests.test_in_append_or_isnull)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/lookup/tests.py\", line 1256, in test_in_append_or_isnull\n    self.assertSequenceEqual(\n    ~~~~~~~~~~~~~~~~~~~~~~~~^\n        Article.objects.filter(author__in=[None]),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        [a8],\n        ^^^^^\n    )\n    ^\nAssertionError: Sequences differ: <QuerySet []> != [<Article: Article 8>]\n\nSecond sequence contains 1 additional elements.\nFirst extra element 0:\n<Article: Article 8>\n\n- <QuerySet []>\n+ [<Article: Article 8>]\n\n======================================================================\nFAIL: test_in_append_or_isnull_join (lookup.tests.LookupTests.test_in_append_or_isnull_join)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/lookup/tests.py\", line 1274, in test_in_append_or_isnull_join\n    self.assertSequenceEqual(\n    ~~~~~~~~~~~~~~~~~~~~~~~~^\n        Article.objects.filter(author__name__in=[None]),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        [a9],\n        ^^^^^\n    )\n    ^\nAssertionError: Sequences differ: <QuerySet []> != [<Article: Article 9>]\n\nSecond sequence contains 1 additional elements.\nFirst extra element 0:\n<Article: Article 9>\n\n- <QuerySet []>\n+ [<Article: Article 9>]\n\n======================================================================\nFAIL: test_in_negated_none (lookup.tests.LookupTests.test_in_negated_none)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/lookup/tests.py\", line 1289, in test_in_negated_none\n    self.assertIn(\"INNER JOIN\", str(articles.query))\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'INNER JOIN' not found in 'SELECT \"lookup_article\".\"id\", \"lookup_article\".\"headline\", \"lookup_article\".\"pub_date\", \"lookup_article\".\"author_id\", \"lookup_article\".\"slug\" FROM \"lookup_article\" LEFT OUTER JOIN \"lookup_author\" ON (\"lookup_article\".\"author_id\" = \"lookup_author\".\"id\") WHERE NOT (\"lookup_author\".\"name\" IS NULL) ORDER BY \"lookup_article\".\"pub_date\" DESC, \"lookup_article\".\"headline\" ASC'\n\n----------------------------------------------------------------------\nRan 143 tests in 0.311s\n\nFAILED (failures=3, skipped=2)\nDestroying test database for alias 'default'...",
+  "kind": "trace"
+ },
+ {
+  "id": "django-53155300",
+  "project": "django",
+  "base": "b8c210089282f3656b4b833cdefa77be4ec45e5b",
+  "fix": "53155300b4967a7adff142b73b32add8ade44563",
+  "text": "Prevented the SQLite backend from creating directories for URI database names.",
+  "gold": [
+   "django/db/backends/sqlite3/base.py"
+  ],
+  "test_files": [
+   "tests/backends/sqlite/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-06ab068c",
+  "project": "django",
+  "base": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b",
+  "fix": "06ab068c2e7f8d30f77f34f0d1359158a1920935",
+  "text": "Fixed handling of CSRF + non UTF-8 encodings.\n\nThe intent was to return a bad request response, but the bad request\nview is CSRF-protected, so when the CSRF check was valid, it threw an\nunhandled exception when checking request.POST again.",
+  "gold": [
+   "django/http/request.py"
+  ],
+  "test_files": [
+   "tests/requests_tests/tests.py"
+  ],
+  "output": "======================================================================\nERROR: test_non_utf8_charset_POST_bad_request (requests_tests.tests.RequestsTests.test_non_utf8_charset_POST_bad_request) (attribute='POST')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/requests_tests/tests.py\", line 412, in test_non_utf8_charset_POST_bad_request\n    self.assertEqual(request.POST, {})\n                     ^^^^^^^^^^^^\n  File \"django/core/handlers/wsgi.py\", line 93, in _get_post\n    self._load_post_and_files()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"django/http/request.py\", line 483, in _load_post_and_files\n    raise BadRequest(\n    ...<2 lines>...\n    )\ndjango.core.exceptions.BadRequest: HTTP requests with the 'application/x-www-form-urlencoded' content type must be UTF-8 encoded.\n\n======================================================================\nERROR: test_non_utf8_charset_POST_bad_request (requests_tests.tests.RequestsTests.test_non_utf8_charset_POST_bad_request) (attribute='FILES')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/requests_tests/tests.py\", line 412, in test_non_utf8_charset_POST_bad_request\n    self.assertEqual(request.POST, {})\n                     ^^^^^^^^^^^^\n  File \"django/core/handlers/wsgi.py\", line 93, in _get_post\n    self._load_post_and_files()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"django/http/request.py\", line 483, in _load_post_and_files\n    raise BadRequest(\n    ...<2 lines>...\n    )\ndjango.core.exceptions.BadRequest: HTTP requests with the 'application/x-www-form-urlencoded' content type must be UTF-8 encoded.\n\n----------------------------------------------------------------------\nRan 79 tests in 0.033s\n\nFAILED (errors=2)",
+  "kind": "trace"
+ },
+ {
+  "id": "django-f10b8bdb",
+  "project": "django",
+  "base": "0d27781fae8fc6b2c2abdd859191559b184f6e68",
+  "fix": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b",
+  "text": "Stopped resolving annotation names after relations.\n\nA lookup after a relation could use an annotation from the base query\nand generate SQL for the wrong column. Resolve base query annotations\nonly at the start of the lookup path.",
+  "gold": [
+   "django/db/models/sql/query.py"
+  ],
+  "test_files": [
+   "tests/annotations/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-aee0a97d",
+  "project": "django",
+  "base": "81cf005f834a2c3fecadd11797749894838f2570",
+  "fix": "aee0a97dfd60d0d241d028cfb89d00355d726d9d",
+  "text": "Prevented attributed MediaAsset equality with strings.",
+  "gold": [
+   "django/forms/widgets.py"
+  ],
+  "test_files": [
+   "tests/forms_tests/tests/test_media.py"
+  ],
+  "output": "======================================================================\nFAIL: test_eq (forms_tests.tests.test_media.MediaAssetTestCase.test_eq)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/forms_tests/tests/test_media.py\", line 21, in test_eq\n    self.assertNotEqual(MediaAsset(\"path/to/css\", media=\"all\"), \"path/to/css\")\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: MediaAsset('path/to/css') == 'path/to/css'\n\n----------------------------------------------------------------------\nRan 51 tests in 0.022s\n\nFAILED (failures=1)",
+  "kind": "trace"
+ },
+ {
+  "id": "django-81cf005f",
+  "project": "django",
+  "base": "88a5954e4f3f97e2c19accc14a58ac1d9b2d9dfa",
+  "fix": "81cf005f834a2c3fecadd11797749894838f2570",
+  "text": "Made ModelAdmin.get_deleted_objects() check delete permissions of unregistered models.\n\nThank you James Osgood and Fabian Braun for the reviews.",
+  "gold": [
+   "django/contrib/admin/utils.py"
+  ],
+  "test_files": [
+   "tests/modeladmin/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-16a253bf",
+  "project": "django",
+  "base": "6016ff95f8e67cea25dd3161aeb895bc5eab19d7",
+  "fix": "16a253bfbad6e5f0029264847e8c291707f0d52a",
+  "text": "Prevented serializing local classes in migrations.",
+  "gold": [
+   "django/db/migrations/serializer.py"
+  ],
+  "test_files": [
+   "tests/migrations/test_writer.py"
+  ],
+  "output": "======================================================================\nFAIL: test_serialize_type_local_class (migrations.test_writer.WriterTests.test_serialize_type_local_class)\n----------------------------------------------------------------------\nValueError: Cannot determine module path for <class 'migrations.test_writer.WriterTests.test_serialize_type_local_class.<locals>.LocalClass'>: local or anonymous object.\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/migrations/test_writer.py\", line 1006, in test_serialize_type_local_class\n    with self.assertRaisesMessage(ValueError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 162, in __exit__\n    self.gen.throw(value)\n    ~~~~~~~~~~~~~~^^^^^^^\nAssertionError: \"Cannot serialize class 'LocalClass': local classes cannot be imported.\" not found in \"Cannot determine module path for <class 'migrations.test_writer.WriterTests.test_serialize_type_local_class.<locals>.LocalClass'>: local or anonymous object.\"\n\n----------------------------------------------------------------------\nRan 75 tests in 0.020s\n\nFAILED (failures=1, skipped=2)",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-aeb5e626",
+  "project": "hono",
+  "base": "81909bed19701b06a14bd631433ad7ef7d392944",
+  "fix": "aeb5e626edf458862f2eb9f18d6154406e5c5ca6",
+  "text": "jsx: escape scriptNonce in Suspense and ErrorBoundary scripts\n\nCodeQL flagged the /<script[^>]*>/g pattern in the scriptNonce test. The test now counts the escaped script tag with a plain string search.",
+  "gold": [
+   "src/jsx/components.ts",
+   "src/jsx/streaming.ts"
+  ],
+  "test_files": [
+   "src/jsx/components.test.tsx",
+   "src/jsx/streaming.test.tsx"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-7b23ea05",
+  "project": "hono",
+  "base": "990fd654bdb09d7b5928a9102bf67f7facebdbe8",
+  "fix": "7b23ea055eae567d6bbf1069c0e367c67aff86fa",
+  "text": "method-override: do not override HEAD and OPTIONS requests",
+  "gold": [
+   "src/middleware/method-override/index.ts"
+  ],
+  "test_files": [
+   "src/middleware/method-override/index.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > HEAD and OPTIONS requests > Should not override HEAD request by header\nAssertionError: expected 'DELETE' to be 'HEAD' // Object.is equality\n\nExpected: \"HEAD\"\nReceived: \"DELETE\"\n\n ❯ src/middleware/method-override/index.test.ts:369:51\n    367|         headers: { 'X-METHOD-OVERRIDE': 'DELETE' },\n    368|       })\n    369|       expect(res.headers.get('X-Handled-Method')).toBe(method)\n       |                                                   ^\n    370|     })\n    371|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > HEAD and OPTIONS requests > Should not override OPTIONS request by header\nAssertionError: expected 'DELETE' to be 'OPTIONS' // Object.is equality\n\nExpected: \"OPTIONS\"\nReceived: \"DELETE\"\n\n ❯ src/middleware/method-override/index.test.ts:369:51\n    367|         headers: { 'X-METHOD-OVERRIDE': 'DELETE' },\n    368|       })\n    369|       expect(res.headers.get('X-Handled-Method')).toBe(method)\n       |                                                   ^\n    370|     })\n    371|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > HEAD and OPTIONS requests > Should not override HEAD request by query\nAssertionError: expected 'DELETE' to be 'HEAD' // Object.is equality\n\nExpected: \"HEAD\"\nReceived: \"DELETE\"\n\n ❯ src/middleware/method-override/index.test.ts:376:51\n    374|         method,\n    375|       })\n    376|       expect(res.headers.get('X-Handled-Method')).toBe(method)\n       |                                                   ^\n    377|     })\n    378|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > HEAD and OPTIONS requests > Should not override OPTIONS request by query\nAssertionError: expected 'DELETE' to be 'OPTIONS' // Object.is equality\n\nExpected: \"OPTIONS\"\nReceived: \"DELETE\"\n\n ❯ src/middleware/method-override/index.test.ts:376:51\n    374|         method,\n    375|       })\n    376|       expect(res.headers.get('X-Handled-Method')).toBe(method)",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-990fd654",
+  "project": "hono",
+  "base": "f740898a125172f74040fcbd6d75f3f5d1ea624e",
+  "fix": "990fd654bdb09d7b5928a9102bf67f7facebdbe8",
+  "text": "cookie: accept only the canonical base64 signature in signed cookies",
+  "gold": [
+   "src/utils/cookie.ts"
+  ],
+  "test_files": [
+   "src/utils/cookie.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-ba95de97",
+  "project": "hono",
+  "base": "c52252a2c96cda4c356b3efb3c53f777cf1dbe1b",
+  "fix": "ba95de9782082d682ae88a52ab1b911ff2d8a7e8",
+  "text": "proxy: drop Expect and Connection from the final request headers",
+  "gold": [
+   "src/helper/proxy/index.ts"
+  ],
+  "test_files": [
+   "src/helper/proxy/index.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/helper/proxy/index.test.ts > Proxy Middleware > proxy > drop Expect and Connection from the final request headers\nAssertionError: expected '100-continue' to be null\n\n- Expected:\nnull\n\n+ Received:\n\"100-continue\"\n\n ❯ src/helper/proxy/index.test.ts:292:41\n    290|       const req = (global.fetch as ReturnType<typeof vi.fn>).mock.call…\n    291|\n    292|       expect(req.headers.get('Expect')).toBeNull()\n       |                                         ^\n    293|       expect(req.headers.get('Connection')).toBeNull()\n    294|       expect(req.headers.get('Custom-Header')).toBe('test')\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n FAIL  |main| src/helper/proxy/index.test.ts > Proxy Middleware > proxy > drop Expect from the raw request\nAssertionError: expected '100-continue' to be null\n\n- Expected:\nnull\n\n+ Received:\n\"100-continue\"\n\n ❯ src/helper/proxy/index.test.ts:308:41\n    306|       const req = (global.fetch as ReturnType<typeof vi.fn>).mock.call…\n    307|\n    308|       expect(req.headers.get('Expect')).toBeNull()\n       |                                         ^\n    309|     })\n    310|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n\n\n Test Files  1 failed (1)\n      Tests  2 failed | 15 passed (17)\n   Start at  16:16:27\n   Duration  384ms (transform 69%, tests 18%, import 11%, worker 2%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-2b07503c",
+  "project": "hono",
+  "base": "aa9467bcdbb4fc82e2b94c12d6d7cf2692c432d6",
+  "fix": "2b07503c885c7741014fce6a5f7de91edae417ca",
+  "text": "jsx/dom: keep the focus when a list followed by a sibling is updated",
+  "gold": [
+   "src/jsx/dom/render.ts"
+  ],
+  "test_files": [
+   "src/jsx/dom/index.test.tsx"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-e15d4f63",
+  "project": "hono",
+  "base": "f6e5ce1473781ffa1fa245c78c4767a78988515c",
+  "fix": "e15d4f63d2335a62be249f9e5c315047ff5ac5dc",
+  "text": "serve-static: check the path returned by rewriteRequestPath",
+  "gold": [
+   "src/middleware/serve-static/index.ts"
+  ],
+  "test_files": [
+   "src/middleware/serve-static/index.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/middleware/serve-static/index.test.ts > Serve Static Middleware > Should not serve a rewritten path with a dot-dot segment or a backslash - /../secret.txt\n FAIL  |main| src/middleware/serve-static/index.test.ts > Serve Static Middleware > Should not serve a rewritten path with a dot-dot segment or a backslash - /static/../../secret.txt\n FAIL  |main| src/middleware/serve-static/index.test.ts > Serve Static Middleware > Should not serve a rewritten path with a dot-dot segment or a backslash - ..\n FAIL  |main| src/middleware/serve-static/index.test.ts > Serve Static Middleware > Should not serve a rewritten path with a dot-dot segment or a backslash - \\secret.txt\n FAIL  |main| src/middleware/serve-static/index.test.ts > Serve Static Middleware > Should not serve a rewritten path with a dot-dot segment or a backslash - /static\\..\\x\nAssertionError: expected 200 to be 404 // Object.is equality\n\n- Expected\n+ Received\n\n- 404\n+ 200\n\n ❯ src/middleware/serve-static/index.test.ts:245:26\n    243|       const res = await app.request('/static/hello.txt')\n    244|\n    245|       expect(res.status).toBe(404)\n       |                          ^\n    246|       expect(getContent).not.toBeCalled()\n    247|       expect(onNotFound).toHaveBeenCalledWith('/static/hello.txt', exp…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯\n\n\n Test Files  1 failed (1)\n      Tests  5 failed | 45 passed (50)\n   Start at  16:16:35\n   Duration  439ms (transform 66%, tests 21%, import 11%, worker 1%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-03358245",
+  "project": "hono",
+  "base": "4768f6665e5f5d3ed9c6dfe6ed80760669305fcc",
+  "fix": "03358245b7398ee121e9262d4df60465358ff85c",
+  "text": "router: reject a regex parameter with a backreference or a named group\n\nThe check found that PatternRouter rejected [(?<]+ and [\\1a]+, which work\ntoday, and that one RegExpRouter test passed without the fix. The check now\nremoves character classes and escapes before it looks for a group or a\nbackreference, and the weak test is dropped.\n\nCodeQL found that the regular expression used to skip character classes\nmay run slow on a parameter with many '\\[' characters. The check now walks\nthe parameter once instead.\n\nThe maintainer asked for a smaller change for the bundle size.",
+  "gold": [
+   "src/router/pattern-router/router.ts",
+   "src/router/reg-exp-router/node.ts"
+  ],
+  "test_files": [
+   "src/hono.test.ts",
+   "src/router/pattern-router/router.test.ts",
+   "src/router/reg-exp-router/router.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-ee089794",
+  "project": "hono",
+  "base": "528c479b63adac93f403633915be864ea9a80626",
+  "fix": "ee089794347e66f4925db1419c1ee0844ffe33e0",
+  "text": "method-override: compare the Content-Type media type without regard to case",
+  "gold": [
+   "src/middleware/method-override/index.ts"
+  ],
+  "test_files": [
+   "src/middleware/method-override/index.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > multipart/form-data > Should override POST to DELETE - with Multipart/Form-Data and a boundary in Content-Type\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > multipart/form-data > Should override POST to DELETE - with MULTIPART/FORM-DATA and a boundary in Content-Type\nAssertionError: expected 'POST' to be 'DELETE' // Object.is equality\n\nExpected: \"DELETE\"\nReceived: \"POST\"\n\n ❯ src/middleware/method-override/index.test.ts:78:31\n     76|           expect(res.status).toBe(200)\n     77|           const data = await res.json()\n     78|           expect(data.method).toBe('DELETE')\n       |                               ^\n     79|           expect(data.message).toBe('Hello')\n     80|         }\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯\n\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > application/x-www-form-urlencoded > Should override POST to DELETE - with Application/X-WWW-Form-Urlencoded in Content-Type\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > application/x-www-form-urlencoded > Should override POST to DELETE - with APPLICATION/X-WWW-FORM-URLENCODED in Content-Type\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > application/x-www-form-urlencoded > Should override POST to DELETE - with Application/X-WWW-Form-Urlencoded; charset=UTF-8 in Content-Type\n FAIL  |main| src/middleware/method-override/index.test.ts > Method Override Middleware > Form > application/x-www-form-urlencoded > Should override POST to DELETE - with APPLICATION/X-WWW-FORM-URLENCODED;charset=utf-8 in Content-Type\nAssertionError: expected 'POST' to be 'DELETE' // Object.is equality\n\nExpected: \"DELETE\"\nReceived: \"POST\"\n\n ❯ src/middleware/method-override/index.test.ts:156:29\n    154|         expect(res.status).toBe(200)\n    155|         const data = await res.json()\n    156|         expect(data.method).toBe('DELETE')\n       |                             ^\n    157|         expect(data.message).toBe('Hello')\n    158|         expect(data.contentType).toBe(contentType)\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯\n\n\n Test Files  1 failed (1)\n      Tests  6 failed | 19 passed (25)\n   Start at  16:16:39\n   Duration  410ms (transform 64%, tests 22%, import 10%, worker 4%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-528c479b",
+  "project": "hono",
+  "base": "3df015d5a915268135baa95f744fa07c8a0ac2d7",
+  "fix": "528c479b63adac93f403633915be864ea9a80626",
+  "text": "client: escape the parameter name in replaceUrlParam",
+  "gold": [
+   "src/client/utils.ts"
+  ],
+  "test_files": [
+   "src/client/utils.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-3df015d5",
+  "project": "hono",
+  "base": "408dd6b24538c3d4c58b25d8a1ce4347de6bc675",
+  "fix": "3df015d5a915268135baa95f744fa07c8a0ac2d7",
+  "text": "router: reject a regex parameter that starts with ^ in RegExpRouter and PatternRouter\n\nThe check of the pull request asked for a test that keeps a trailing $ working in RegExpRouter and PatternRouter.",
+  "gold": [
+   "src/router/pattern-router/router.ts",
+   "src/router/reg-exp-router/node.ts"
+  ],
+  "test_files": [
+   "src/hono.test.ts",
+   "src/router/pattern-router/router.test.ts",
+   "src/router/reg-exp-router/router.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/hono.test.ts > A regex parameter that starts with ^ > Should match with the default router\nAssertionError: expected 404 to be 200 // Object.is equality\n\n- Expected\n+ Received\n\n- 200\n+ 404\n\n ❯ src/hono.test.ts:3674:24\n    3672|     app.get('/:x{^[0-9]+$}', (c) => c.text(c.req.param('x')))\n    3673|     const res = await app.request('/123')\n    3674|     expect(res.status).toBe(200)\n       |                        ^\n    3675|     expect(await res.text()).toBe('123')\n    3676|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯\n\n FAIL  |main| src/router/pattern-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /:x{^[0-9]+$}\n FAIL  |main| src/router/pattern-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /:x{^[0-9]+}\n FAIL  |main| src/router/pattern-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /u/:x{^[0-9]+}/y\nAssertionError: expected function to throw an error, but it didn't\n ❯ src/router/pattern-router/router.test.ts:42:57\n     40|     (route) => {\n     41|       const router = new PatternRouter<string>()\n     42|       expect(() => router.add('GET', route, 'handler')).toThrowError(\n       |                                                         ^\n     43|         new UnsupportedPathError(route)\n     44|       )\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯\n\n FAIL  |main| src/router/reg-exp-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /:x{^[0-9]+$}\n FAIL  |main| src/router/reg-exp-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /:x{^[0-9]+}\n FAIL  |main| src/router/reg-exp-router/router.test.ts > A regex parameter that starts with ^ > Should throw UnsupportedPathError for /u/:x{^[0-9]+}/y\nAssertionError: expected function to throw an error, but it didn't\n ❯ src/router/reg-exp-router/router.test.ts:332:57\n    330|     (route) => {\n    331|       const router = new RegExpRouter<string>()\n    332|       expect(() => router.add('GET', route, 'handler')).toThrowError(\n       |                                                         ^\n    333|         new UnsupportedPathError(route)\n    334|       )\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯\n\n\n Test Files  3 failed (3)\n      Tests  7 failed | 758 passed | 10 skipped (775)\n   Start at  16:16:43\n   Duration  660ms (transform 62%, tests 25%, import 11%, worker 1%)\n",
+  "kind": "trace"
+ }
+]

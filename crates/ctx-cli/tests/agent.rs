@@ -130,10 +130,15 @@ fn searches_are_redirected_once_and_then_recorded() {
     assert_eq!(tool(&s, "Grep", grep.clone()), None, "no bundle, no interference");
     s.ctx(0, &["build", "-t", TASK]);
 
+    // The answer is the search result, as far as the bundle has it.
     let reason = tool(&s, "Grep", grep.clone()).unwrap();
-    assert!(reason.contains("lib/backoff.ts:") && reason.contains("ctx_expand"), "{reason}");
-    assert!(tool(&s, "Glob", json!({"pattern": "**/*.ts"})).is_some());
+    assert!(reason.contains("lib/backoff.ts:") && reason.contains("function withBackoff"), "{reason}");
     assert!(tool(&s, "Bash", json!({"command": "rg withBackoff"})).is_some());
+    assert!(tool(&s, "Grep", json!({"pattern": r"\bwithBackoff\("})).is_some());
+    // What the bundle does not know or only uses, it cannot answer.
+    assert_eq!(tool(&s, "Grep", json!({"pattern": "setTimeout"})), None);
+    assert_eq!(tool(&s, "Grep", json!({"pattern": "withBackoff|unknownName"})), None);
+    assert_eq!(tool(&s, "Glob", json!({"pattern": "**/*.ts"})), None);
     assert_eq!(tool(&s, "Grep", json!({"pattern": "x", "path": "lib/backoff.ts"})), None);
     assert_eq!(tool(&s, "Bash", json!({"command": "ls | grep ts"})), None);
     assert_eq!(tool(&s, "Bash", json!({"command": "grep x /etc/hosts"})), None);
@@ -145,16 +150,47 @@ fn searches_are_redirected_once_and_then_recorded() {
     assert_eq!(tool(&s, "Read", json!({"file_path": s.path().join("lib/backoff.ts")})), None);
     let r = s.json(0, &["--json", "verify"]);
     let w = r["warnings"].to_string();
-    assert!(w.contains("2 accesses") && w.contains("ui/button.ts") && w.contains("Grep withBackoff"), "{w}");
+    assert!(w.contains("5 accesses") && w.contains("ui/button.ts") && w.contains("Grep withBackoff"), "{w}");
 }
 
 #[test]
 fn after_the_first_change_searching_is_checking() {
     let s = ready();
     s.ctx(0, &["build", "-t", TASK]);
-    assert!(tool(&s, "Grep", json!({"pattern": "old_name"})).is_some());
+    assert!(tool(&s, "Grep", json!({"pattern": "withBackoff"})).is_some());
     s.write("lib/backoff.ts", &(s.read("lib/backoff.ts") + "// note\n"));
-    assert_eq!(tool(&s, "Grep", json!({"pattern": "other_name"})), None);
+    assert_eq!(tool(&s, "Bash", json!({"command": "grep -rn withBackoff ."})), None);
+}
+
+#[test]
+fn a_file_that_is_too_large_comes_with_an_outline() {
+    let s = ready();
+    let body: String =
+        (0..400).map(|i| format!("export function part{i}() {{\n  return {i}\n}}\n")).collect();
+    s.write("lib/large.ts", &body);
+    s.commit("large");
+    s.ctx(0, &["build", "-t", TASK, "--budget", "3000"]);
+    let want = json!({"paths": ["lib/large.ts", "ui/button.ts"], "reason": "part77 is wrong"});
+    let r = mcp(&s, &[("ctx_expand", want)]);
+    assert!(!r[0].1 && r[0].0.contains("<block path=\"ui/button.ts\""), "{}", r[0].0);
+    assert!(r[0].0.contains("only its head") && r[0].0.contains("part77 232-234"), "{}", r[0].0);
+
+    // An explicit range that does not fit is an error, but one that shows the way.
+    let all = "lib/large.ts:1-1200";
+    let r = mcp(&s, &[("ctx_expand", json!({"paths": [all], "reason": "part77"}))]);
+    assert!(r[0].1 && r[0].0.contains("part77 232-234") && r[0].0.contains("minimum"), "{}", r[0].0);
+    s.ctx(3, &["expand", "--path", all, "--reason", "part77"]);
+    let r = mcp(&s, &[("ctx_expand", json!({"symbols": ["part77"], "reason": "wrong"}))]);
+    assert!(!r[0].1, "{}", r[0].0);
+}
+
+#[test]
+fn with_a_stop_hook_nobody_asks_for_verify() {
+    let s = ready();
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}).to_string() + "\n";
+    let text = |args: &[&str]| String::from_utf8(s.ctx_raw(args, &init).stdout).unwrap();
+    assert!(text(&["mcp"]).contains("call ctx_verify. The work is finished"));
+    assert!(text(&["mcp", "--gate-hook"]).contains("no need to call ctx_verify"));
 }
 
 #[test]
@@ -231,7 +267,7 @@ fn a_new_session_forgets_the_old_bundle() {
     let s = ready();
     s.ctx(0, &["build", "-t", TASK]);
     hook(&s, "session-start", json!({"source": "compact"}));
-    assert!(tool(&s, "Grep", json!({"pattern": "x"})).is_some());
+    assert!(tool(&s, "Grep", json!({"pattern": "withBackoff"})).is_some());
     hook(&s, "session-start", json!({"source": "startup"}));
     assert_eq!(tool(&s, "Grep", json!({"pattern": "y"})), None);
     s.write("ui/button.ts", "x\n");

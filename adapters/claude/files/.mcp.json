@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "ctx": { "type": "stdio", "command": "ctx", "args": ["mcp"], "timeout": 900000, "alwaysLoad": true }
+    "ctx": { "type": "stdio", "command": "ctx", "args": ["mcp", "--gate-hook"], "timeout": 900000, "alwaysLoad": true }
   }
 }

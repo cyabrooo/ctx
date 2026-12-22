@@ -1,0 +1,295 @@
+[
+ {
+  "id": "django-6016ff95",
+  "project": "django",
+  "base": "14f856a279c863a9152bb625705f8320694ba49e",
+  "fix": "6016ff95f8e67cea25dd3161aeb895bc5eab19d7",
+  "text": "Made ServerFormatter.uses_server_time() style-agnostic.\n\nServerFormatter only added the server_time attribute to log records when\nits format string contained \"{server_time}\". Formatters using the \"%\" or\n\"$\" styles therefore failed with a ValueError for records that did not\nalready carry server_time, such as those from other loggers.",
+  "gold": [
+   "django/utils/log.py"
+  ],
+  "test_files": [
+   "tests/logging_tests/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-2f9b2a6b",
+  "project": "django",
+  "base": "5af01c5de62d33bbe407e02ece4c8f8f2b7b5dde",
+  "fix": "2f9b2a6bb04f93e9226d9ebed80da19745049551",
+  "text": "Corrected FieldError for annotations masked by values().",
+  "gold": [
+   "django/db/models/sql/query.py"
+  ],
+  "test_files": [
+   "tests/annotations/tests.py"
+  ],
+  "output": "======================================================================\nFAIL: test_values_alias_containing_lookup_separator (annotations.tests.AliasTests.test_values_alias_containing_lookup_separator)\n----------------------------------------------------------------------\ndjango.core.exceptions.FieldError: Cannot select the 'pub__date' alias. Use annotate() to promote it.\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/annotations/tests.py\", line 1650, in test_values_alias_containing_lookup_separator\n    with self.assertRaisesMessage(FieldError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 162, in __exit__\n    self.gen.throw(value)\n    ~~~~~~~~~~~~~~^^^^^^^\nAssertionError: \"Cannot select the 'pub__date' alias. It was excluded by a previous values() or values_list() call. Include 'pub__date' in that call to select it.\" not found in \"Cannot select the 'pub__date' alias. Use annotate() to promote it.\"\n\n======================================================================\nFAIL: test_values_transform_on_annotation_masked_by_values (annotations.tests.AliasTests.test_values_transform_on_annotation_masked_by_values)\n----------------------------------------------------------------------\ndjango.core.exceptions.FieldError: Cannot select the 'published' alias. Use annotate() to promote it.\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/annotations/tests.py\", line 1635, in test_values_transform_on_annotation_masked_by_values\n    with self.assertRaisesMessage(FieldError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 162, in __exit__\n    self.gen.throw(value)\n    ~~~~~~~~~~~~~~^^^^^^^\nAssertionError: \"Cannot select the 'published' alias. It was excluded by a previous values() or values_list() call. Include 'published' in that call to select it.\" not found in \"Cannot select the 'published' alias. Use annotate() to promote it.\"\n\n======================================================================\nFAIL: test_values_masked_annotation_error_message_after_values_pk (annotations.tests.NonAggregateAnnotationTestCase.test_values_masked_annotation_error_message_after_values_pk)\n----------------------------------------------------------------------\ndjango.core.exceptions.FieldError: Cannot select the 'b' alias. Use annotate() to promote it.\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/annotations/tests.py\", line 505, in test_values_masked_annotation_error_message_after_values_pk\n    with self.assertRaisesMessage(FieldError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 162, in __exit__\n    self.gen.throw(value)\n    ~~~~~~~~~~~~~~^^^^^^^\nAssertionError: \"Cannot select the 'b' alias. It was excluded by a previous values() or values_list() call. Include 'b' in that call to select it.\" not found in \"Cannot select the 'b' alias. Use annotate() to promote it.\"\n\n----------------------------------------------------------------------\nRan 103 tests in 0.103s\n\nFAILED (failures=3, skipped=3)\nDestroying test database for alias 'default'...",
+  "kind": "trace"
+ },
+ {
+  "id": "django-84bc44fe",
+  "project": "django",
+  "base": "b1508b3434325940436ff796fb43b5058a1d4a92",
+  "fix": "84bc44fe170cc08106eda73f3a383a39c643d888",
+  "text": "Preserved NULL when negating nullable boolean expressions.\n\nNegatedExpression converted conditions to 1 or 0 with a CASE expression\nwhose ELSE branch mapped NULL to 0. This regressed in 6.1 on SQLite and\nalso affected MySQL and Oracle.\n\nIt's not possible to solve this below Oracle 23 without evaluating the\nSQL twice across two case statements, which could introduce subtle bugs\nif the expressions are volatile, so we xfail these tests there.\n\nThank you Sarah Boyce for the reviews.",
+  "gold": [
+   "django/db/models/expressions.py"
+  ],
+  "test_files": [
+   "tests/expressions/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-c896b3e5",
+  "project": "django",
+  "base": "f0e7bd90884b5da0a7418f3c78d1fd309c905014",
+  "fix": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+  "text": "Ignored unparsable media ranges in Accept headers.\n\nHttpRequest.accepted_types passed client-supplied media ranges to\nMediaType without handling the ValueError that parse_header_parameters()\nraises for values it can't parse, e.g. RFC 2231 extended parameters with\nan unknown or unsupported charset. This crashed HttpRequest.accepts(),\nget_preferred_type(), and the set_language view with a server error.",
+  "gold": [
+   "django/http/request.py"
+  ],
+  "test_files": [
+   "tests/requests_tests/test_accept_header.py"
+  ],
+  "output": "======================================================================\nERROR: test_unparsable_media_ranges_ignored (requests_tests.test_accept_header.AcceptHeaderTests.test_unparsable_media_ranges_ignored) (media_range=\"text/plain; a*=x-no-such-charset''v\")\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/utils/http.py\", line 382, in parse_header_parameters\n    codecs.lookup(encoding)\n    ~~~~~~~~~~~~~^^^^^^^^^^\nLookupError: unknown encoding: x-no-such-charset\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/requests_tests/test_accept_header.py\", line 218, in test_unparsable_media_ranges_ignored\n    [str(accepted_type) for accepted_type in request.accepted_types],\n                                             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/functools.py\", line 1025, in __get__\n    val = self.func(instance)\n  File \"django/http/request.py\", line 99, in accepted_types\n    return sorted(\n        (\n    ...<5 lines>...\n        reverse=True,\n    )\n  File \"django/http/request.py\", line 103, in <genexpr>\n    if token.strip() and (media_type := MediaType(token)).quality != 0\n                                        ~~~~~~~~~^^^^^^^\n  File \"django/http/request.py\", line 753, in __init__\n    full_type, self.params = parse_header_parameters(\n                             ~~~~~~~~~~~~~~~~~~~~~~~^\n        media_type_raw_line if media_type_raw_line else \"\"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"django/utils/http.py\", line 385, in parse_header_parameters\n    raise ValueError(msg)\nValueError: Invalid encoding 'x-no-such-charset' for RFC 2231 param.\n\n======================================================================\nERROR: test_unparsable_media_ranges_ignored (requests_tests.test_accept_header.AcceptHeaderTests.test_unparsable_media_ranges_ignored) (media_range=\"text/plain; a*=idna''v\")\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/requests_tests/test_accept_header.py\", line 218, in test_unparsable_media_ranges_ignored\n    [str(accepted_type) for accepted_type in request.accepted_types],\n                                             ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/functools.py\", line 1025, in __get__\n    val = self.func(instance)\n  File \"django/http/request.py\", line 99, in accepted_types\n    return sorted(\n        (\n    ...<5 lines>...\n        reverse=True,\n    )\n  File \"django/http/request.py\", line 103, in <genexpr>\n    if token.strip() and (media_type := MediaType(token)).quality != 0\n                                        ~~~~~~~~~^^^^^^^\n  File \"django/http/request.py\", line 753, in __init__\n    full_type, self.params = parse_header_parameters(\n                             ~~~~~~~~~~~~~~~~~~~~~~~^\n        media_type_raw_line if media_type_raw_line else \"\"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+  "kind": "trace"
+ },
+ {
+  "id": "django-f0e7bd90",
+  "project": "django",
+  "base": "07305982d35506750322ecbc54d3818df3aa5790",
+  "fix": "f0e7bd90884b5da0a7418f3c78d1fd309c905014",
+  "text": "Preserved ordering of sliced querysets in model formsets.",
+  "gold": [
+   "django/forms/models.py"
+  ],
+  "test_files": [
+   "tests/model_formsets/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-8afdd2bd",
+  "project": "django",
+  "base": "baa7a80973d32beaa90beed500bd91b17f7c3172",
+  "fix": "8afdd2bda1063a737bca7e3ecfa41bbbaf03c161",
+  "text": "Skipped deferred foreign keys in automatic admin changelist joins.",
+  "gold": [
+   "django/contrib/admin/views/main.py"
+  ],
+  "test_files": [
+   "tests/admin_changelist/tests.py"
+  ],
+  "output": "======================================================================\nERROR: test_list_display_deferred_foreign_key (admin_changelist.tests.ChangeListTests.test_list_display_deferred_foreign_key)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/admin_changelist/tests.py\", line 176, in test_list_display_deferred_foreign_key\n    response = model_admin.changelist_view(request)\n  File \"django/utils/decorators.py\", line 47, in _wrapper\n    return bound_method(*args, **kwargs)\n  File \"django/utils/decorators.py\", line 191, in _view_wrapper\n    result = _process_exception(request, e)\n  File \"django/utils/decorators.py\", line 189, in _view_wrapper\n    response = view_func(request, *args, **kwargs)\n  File \"django/contrib/admin/options.py\", line 2465, in changelist_view\n    \"selection_note\": _(\"0 of %(cnt)s selected\") % {\"cnt\": len(cl.result_list)},\n                                                           ~~~^^^^^^^^^^^^^^^^\n  File \"django/db/models/query.py\", line 464, in __len__\n    self._fetch_all()\n    ~~~~~~~~~~~~~~~^^\n  File \"django/db/models/query.py\", line 2331, in _fetch_all\n    self._result_cache = list(self._iterable_class(self))\n                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"django/db/models/query.py\", line 140, in __iter__\n    results = compiler.execute_sql(\n        chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size\n    )\n  File \"django/db/models/sql/compiler.py\", line 1640, in execute_sql\n    sql, params = self.as_sql()\n                  ~~~~~~~~~~~^^\n  File \"django/db/models/sql/compiler.py\", line 791, in as_sql\n    extra_select, order_by, group_by = self.pre_sql_setup(\n                                       ~~~~~~~~~~~~~~~~~~^\n        with_col_aliases=with_col_aliases or bool(combinator),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"django/db/models/sql/compiler.py\", line 88, in pre_sql_setup\n    self.setup_query(with_col_aliases=with_col_aliases)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"django/db/models/sql/compiler.py\", line 77, in setup_query\n    self.select, self.klass_info, self.annotation_col_map = self.get_select(\n                                                            ~~~~~~~~~~~~~~~^\n        with_col_aliases=with_col_aliases,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"django/db/models/sql/compiler.py\", line 309, in get_select\n    related_klass_infos = self.get_related_selections(select, select_mask)\n  File \"django/db/models/sql/compiler.py\", line 1271, in get_related_selections\n    if not select_related_descend(f, restricted, requested, select_mask):\n           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 480, in select_related_descend\n    raise FieldError(\n    ...<2 lines>...\n    )\ndjango.core.exceptions.FieldError: Field GrandChild.parent cannot be both deferred and traversed using select_related at the same time.\n\n----------------------------------------------------------------------\nRan 102 tests in 1.225s\n\nFAILED (errors=1, skipped=10)",
+  "kind": "trace"
+ },
+ {
+  "id": "django-29d2c0ba",
+  "project": "django",
+  "base": "bafcd3390d48a4cb7fb135948ec10f4fd421a303",
+  "fix": "29d2c0ba4ec475d355f7a18a1a6ab47ddea4a7ca",
+  "text": "Fixed crash when cloning combined queries ordered by unselected fields.",
+  "gold": [
+   "django/db/models/sql/query.py"
+  ],
+  "test_files": [
+   "tests/queries/test_qs_combinators.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-bafcd339",
+  "project": "django",
+  "base": "1deaff32a95c3c031e503201fc23931292f25a64",
+  "fix": "bafcd3390d48a4cb7fb135948ec10f4fd421a303",
+  "text": "Fixed raw block closing tag matching for comment and verbatim tags.",
+  "gold": [
+   "django/template/base.py"
+  ],
+  "test_files": [
+   "tests/template_tests/syntax_tests/test_basic.py",
+   "tests/template_tests/syntax_tests/test_verbatim.py"
+  ],
+  "output": "======================================================================\nERROR: test_multiline_raw_closing_tags_disabled (template_tests.syntax_tests.test_basic.BasicSyntaxTests.test_multiline_raw_closing_tags_disabled) (debug=False, tag='comment')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/template/base.py\", line 694, in parse\n    compile_func = self.tags[command]\n                   ~~~~~~~~~^^^^^^^^^\nKeyError: 'endcomment'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/template_tests/syntax_tests/test_basic.py\", line 528, in test_multiline_raw_closing_tags_disabled\n    template = engine.from_string(source)\n  File \"django/template/engine.py\", line 184, in from_string\n    return Template(template_code, engine=self)\n  File \"django/template/base.py\", line 160, in __init__\n    self.nodelist = self.compile_nodelist()\n                    ~~~~~~~~~~~~~~~~~~~~~^^\n  File \"django/template/base.py\", line 212, in compile_nodelist\n    nodelist = parser.parse()\n  File \"django/template/base.py\", line 696, in parse\n    self.invalid_block_tag(token, command, parse_until)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"django/template/base.py\", line 788, in invalid_block_tag\n    raise self.error(token, error_msg)\ndjango.template.exceptions.TemplateSyntaxError: Invalid block tag on line 3: 'endcomment'. Did you forget to register or load this tag?\n\n======================================================================\nERROR: test_multiline_raw_closing_tags_disabled (template_tests.syntax_tests.test_basic.BasicSyntaxTests.test_multiline_raw_closing_tags_disabled) (debug=False, tag='verbatim')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/template/base.py\", line 694, in parse\n    compile_func = self.tags[command]\n                   ~~~~~~~~~^^^^^^^^^\nKeyError: 'endverbatim'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/template_tests/syntax_tests/test_basic.py\", line 528, in test_multiline_raw_closing_tags_disabled\n    template = engine.from_string(source)\n  File \"django/template/engine.py\", line 184, in from_string\n    return Template(template_code, engine=self)\n  File \"django/template/base.py\", line 160, in __init__\n    self.nodelist = self.compile_nodelist()\n                    ~~~~~~~~~~~~~~~~~~~~~^^\n  File \"django/template/base.py\", line 212, in compile_nodelist\n    nodelist = parser.parse()\n  File \"django/template/base.py\", line 696, in parse\n    self.invalid_block_tag(token, command, parse_until)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"django/template/base.py\", line 788, in invalid_block_tag\n    raise self.error(token, error_msg)\ndjango.template.exceptions.TemplateSyntaxError: Invalid block tag on line 3: 'endverbatim'. Did you forget to register or load this tag?\n\n======================================================================\nERROR: test_multiline_raw_closing_tags_disabled (template_tests.syntax_tests.test_basic.BasicSyntaxTests.test_multiline_raw_closing_tags_disabled) (debug=False, tag='verbatim example')\n----------------------------------------------------------------------\nTraceback (most recent call last):",
+  "kind": "trace"
+ },
+ {
+  "id": "django-c67d8727",
+  "project": "django",
+  "base": "03b95b8fbab990ebbe399a4676e4ad581fe9acfd",
+  "fix": "c67d872765e05ebd009fadf7de8d834b01bae9e4",
+  "text": "Raised DoesNotExist for missing non-nullable FKs with FETCH_PEERS.",
+  "gold": [
+   "django/db/models/fields/related_descriptors.py"
+  ],
+  "test_files": [
+   "tests/many_to_one/tests.py"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "django-9e2e5a31",
+  "project": "django",
+  "base": "102c3c327d4974a58883b47a68f8d85da0be3648",
+  "fix": "9e2e5a31e2ef2e8673d3c2a38d2a391dbf42cf23",
+  "text": "Clarified QuerySet.contains() error for unset primary keys.\n\nQuerySet.contains() checks whether the object's primary key is set, not\nwhether the object was saved. The error message now says so.",
+  "gold": [
+   "django/db/models/query.py"
+  ],
+  "test_files": [
+   "tests/queries/test_contains.py"
+  ],
+  "output": "======================================================================\nFAIL: test_unsaved_obj (queries.test_contains.ContainsTests.test_unsaved_obj)\n----------------------------------------------------------------------\nValueError: QuerySet.contains() cannot be used on unsaved objects.\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"tests/queries/test_contains.py\", line 14, in test_unsaved_obj\n    with self.assertRaisesMessage(ValueError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 162, in __exit__\n    self.gen.throw(value)\n    ~~~~~~~~~~~~~~^^^^^^^\nAssertionError: 'QuerySet.contains() cannot be used on objects without a primary key.' not found in 'QuerySet.contains() cannot be used on unsaved objects.'\n\n----------------------------------------------------------------------\nRan 7 tests in 0.009s\n\nFAILED (failures=1)\nDestroying test database for alias 'default'...",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-408dd6b2",
+  "project": "hono",
+  "base": "e04b4f2fd72bf9f91b124ad6d422bc7eee39a074",
+  "fix": "408dd6b24538c3d4c58b25d8a1ce4347de6bc675",
+  "text": "router: pass the route path to UnsupportedPathError in LinearRouter and PatternRouter",
+  "gold": [
+   "src/router/linear-router/router.ts",
+   "src/router/pattern-router/router.ts"
+  ],
+  "test_files": [
+   "src/router/linear-router/router.test.ts",
+   "src/router/pattern-router/router.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-e04b4f2f",
+  "project": "hono",
+  "base": "397574c1a3839429e322e489f9ef4a7b4e4b2fa5",
+  "fix": "e04b4f2fd72bf9f91b124ad6d422bc7eee39a074",
+  "text": "linear-router: reject a literal suffix after a regex parameter",
+  "gold": [
+   "src/router/linear-router/router.ts"
+  ],
+  "test_files": [
+   "src/router/linear-router/router.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/router/linear-router/router.test.ts > A literal suffix after a regex parameter > Should reject /:id{[0-9]+}.json\n FAIL  |main| src/router/linear-router/router.test.ts > A literal suffix after a regex parameter > Should reject /files/:id{[0-9]+}.json/raw\n FAIL  |main| src/router/linear-router/router.test.ts > A literal suffix after a regex parameter > Should reject /:id{[0-9]+}.json/*\nAssertionError: expected function to throw an error, but it didn't\n ❯ src/router/linear-router/router.test.ts:179:57\n    177|     (route) => {\n    178|       const router = new LinearRouter<string>()\n    179|       expect(() => router.add('GET', route, 'handler')).toThrowError(U…\n       |                                                         ^\n    180|       expect(router.match('GET', '/123')[0]).toEqual([])\n    181|       expect(router.match('GET', '/123.json')[0]).toEqual([])\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\n\n\n Test Files  1 failed (1)\n      Tests  3 failed | 262 passed | 67 skipped (332)\n   Start at  16:16:48\n   Duration  356ms (transform 60%, tests 22%, import 16%, worker 2%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-397574c1",
+  "project": "hono",
+  "base": "26084dbd0522fbd3dcaba550b8f345254e504e74",
+  "fix": "397574c1a3839429e322e489f9ef4a7b4e4b2fa5",
+  "text": "linear-router: match a regex parameter that matches zero characters",
+  "gold": [
+   "src/router/linear-router/router.ts"
+  ],
+  "test_files": [
+   "src/router/linear-router/router.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-79bd2775",
+  "project": "hono",
+  "base": "1821a1c1624d177dd2fc1e371dec00af0e2ded48",
+  "fix": "79bd2775db214be949e258783caed80ac1e11d06",
+  "text": "linear-router: match a regex parameter with a lazy quantifier",
+  "gold": [
+   "src/router/linear-router/router.ts"
+  ],
+  "test_files": [
+   "src/router/linear-router/router.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/router/linear-router/router.test.ts > LinearRouter > Lazy quantifier in a regex parameter > Should match /:x{[0-9]+?} against /123\nAssertionError: expected [] to deeply equal [ [ 'handler', { x: '123' } ] ]\n\n- Expected\n+ Received\n\n- [\n-   [\n-     \"handler\",\n-     {\n-       \"x\": \"123\",\n-     },\n-   ],\n- ]\n+ []\n\n ❯ src/router/linear-router/router.test.ts:138:44\n    136|       const router = new LinearRouter<string>()\n    137|       router.add('GET', route, 'handler')\n    138|       expect(router.match('GET', path)[0]).toEqual([['handler', params…\n       |                                            ^\n    139|     })\n    140|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n FAIL  |main| src/router/linear-router/router.test.ts > LinearRouter > Lazy quantifier in a regex parameter > Should match /:x{[0-9]+?}/:y against /123/abc\nAssertionError: expected [] to deeply equal [ [ 'handler', …(1) ] ]\n\n- Expected\n+ Received\n\n- [\n-   [\n-     \"handler\",\n-     {\n-       \"x\": \"123\",\n-       \"y\": \"abc\",\n-     },\n-   ],\n- ]\n+ []\n\n ❯ src/router/linear-router/router.test.ts:138:44\n    136|       const router = new LinearRouter<string>()\n    137|       router.add('GET', route, 'handler')\n    138|       expect(router.match('GET', path)[0]).toEqual([['handler', params…\n       |                                            ^\n    139|     })\n    140|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n\n\n Test Files  1 failed (1)\n      Tests  2 failed | 256 passed | 67 skipped (325)\n   Start at  16:16:51\n   Duration  394ms (transform 69%, tests 17%, import 11%, worker 2%)",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-1821a1c1",
+  "project": "hono",
+  "base": "ef4f663760e353fe3695bda08199e05bea5947c2",
+  "fix": "1821a1c1624d177dd2fc1e371dec00af0e2ded48",
+  "text": "jsx/dom: take only a function returned by a ref callback as its cleanup",
+  "gold": [
+   "src/jsx/dom/render.ts"
+  ],
+  "test_files": [
+   "src/jsx/dom/index.test.tsx"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-ef4f6637",
+  "project": "hono",
+  "base": "f2d18687692ee6300620f80f392f9eaea2c1ab29",
+  "fix": "ef4f663760e353fe3695bda08199e05bea5947c2",
+  "text": "linear-router: do not throw on an optional regex parameter in the middle",
+  "gold": [
+   "src/router/linear-router/router.ts"
+  ],
+  "test_files": [
+   "src/router/linear-router/router.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/router/linear-router/router.test.ts > LinearRouter > Optional regex parameter followed by a segment > Should not match /123/x and should not throw\n FAIL  |main| src/router/linear-router/router.test.ts > LinearRouter > Optional regex parameter followed by a segment > Should not match /x and should not throw\nSyntaxError: Invalid regular expression: /(?:[0-9]+)(?=?)/d: Nothing to repeat\n ❯ LinearRouter.match src/router/linear-router/router.ts:123:32\n    121|                 const pattern = `(?:${name.slice(openBracePos + 1, -1)…\n    122|                 const restPath = path.slice(pos + 1)\n    123|                 const regexp = new RegExp(pattern, 'd')\n       |                                ^\n    124|                 let match = regexp.exec(restPath) as RegExpMatchArrayW…\n    125|                 if (hasStar && match?.index !== 0) {\n ❯ src/router/linear-router/router.test.ts:49:21\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n\n Test Files  1 failed (1)\n      Tests  2 failed | 254 passed | 67 skipped (323)\n   Start at  16:16:59\n   Duration  333ms (transform 57%, tests 25%, import 15%, worker 2%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-a325a491",
+  "project": "hono",
+  "base": "d867b9deb6a75907e57651fe8d615a8789355ce5",
+  "fix": "a325a49160682f5ada172f9f02a96627eef3987c",
+  "text": "utils/body: skip keys with `constructor.prototype` in `parseBody()`",
+  "gold": [
+   "src/utils/body.ts"
+  ],
+  "test_files": [
+   "src/utils/body.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-79f23af6",
+  "project": "hono",
+  "base": "a4b4e9344f54afec23e9b653807485d4418e0731",
+  "fix": "79f23af6080ad49f35f9e4fd1a4d9becb63c552f",
+  "text": "sse: reject line breaks in `retry`",
+  "gold": [
+   "src/helper/streaming/sse.ts"
+  ],
+  "test_files": [
+   "src/helper/streaming/sse.test.tsx"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/helper/streaming/sse.test.tsx > SSE Streaming helper > Should throw error if retry contains a line break - \"1000\\nevent: injected\"\nAssertionError: expected 'data: test\\nretry: 1000\\nevent: injec…' to contain 'event: error'\n\n- Expected\n+ Received\n\n- event: error\n+ data: test\n+ retry: 1000\n+ event: injected\n+\n+\n\n ❯ src/helper/streaming/sse.test.tsx:556:28\n    554|       const { value } = await reader.read()\n    555|       const decodedValue = decoder.decode(value)\n    556|       expect(decodedValue).toContain('event: error')\n       |                            ^\n    557|       expect(decodedValue).not.toContain('injected')\n    558|       expect(onError).toBeCalledTimes(1)\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n FAIL  |main| src/helper/streaming/sse.test.tsx > SSE Streaming helper > Should throw error if retry contains a line break - \"1000\\rdata: injected\"\nAssertionError: expected 'data: test\\nretry: 1000\\rdata: inject…' to contain 'event: error'\n\n- Expected\n+ Received\n\n- event: error\n+ data: test\n+ retry: 1000\ndata: injected\n+\n+\n\n ❯ src/helper/streaming/sse.test.tsx:556:28\n    554|       const { value } = await reader.read()\n    555|       const decodedValue = decoder.decode(value)\n    556|       expect(decodedValue).toContain('event: error')\n       |                            ^\n    557|       expect(decodedValue).not.toContain('injected')\n    558|       expect(onError).toBeCalledTimes(1)\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n\n\n Test Files  1 failed (1)\n      Tests  2 failed | 23 passed (25)\n   Start at  16:17:04\n   Duration  712ms (transform 55%, tests 32%, import 13%, worker 1%)\n",
+  "kind": "trace"
+ },
+ {
+  "id": "hono-979ebdfd",
+  "project": "hono",
+  "base": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+  "fix": "979ebdfd7a62000fabfdd7aafd5e1901a700d2aa",
+  "text": "utils/mime: return undefined for an extension that is an inherited property name",
+  "gold": [
+   "src/utils/mime.ts"
+  ],
+  "test_files": [
+   "src/utils/mime.test.ts"
+  ],
+  "kind": "issue"
+ },
+ {
+  "id": "hono-dd30c11e",
+  "project": "hono",
+  "base": "5704c751370ebbdbb7d34587db0696277982274e",
+  "fix": "dd30c11ee00db2c4712735de9f31287a92d4b852",
+  "text": "basic-auth: throw an error if the username or the password is not a string",
+  "gold": [
+   "src/middleware/basic-auth/index.ts"
+  ],
+  "test_files": [
+   "src/middleware/basic-auth/index.test.ts"
+  ],
+  "output": "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |main| src/middleware/basic-auth/index.test.ts > Basic Auth with non-string credentials > Should throw an error if the password is undefined\n FAIL  |main| src/middleware/basic-auth/index.test.ts > Basic Auth with non-string credentials > Should throw an error if the password is null\n FAIL  |main| src/middleware/basic-auth/index.test.ts > Basic Auth with non-string credentials > Should throw an error if the password is 123\nAssertionError: expected [Function] to throw an error\n\n- Expected:\nnull\n\n+ Received:\nundefined\n\n ❯ src/middleware/basic-auth/index.test.ts:451:92\n    449| describe('Basic Auth with non-string credentials', () => {\n    450|   it.each([undefined, null, 123])('Should throw an error if the passwo…\n    451|     expect(() => basicAuth({ username: 'hono', password: password as u…\n       |                                                                                            ^\n    452|       'basic auth middleware requires \"username\" and \"password\" to be …\n    453|     )\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯\n\n FAIL  |main| src/middleware/basic-auth/index.test.ts > Basic Auth with non-string credentials > Should throw an error if the username is undefined\nAssertionError: expected [Function] to throw an error\n ❯ src/middleware/basic-auth/index.test.ts:459:7\n    457|     expect(() =>\n    458|       basicAuth({ username: undefined as unknown as string, password: …\n    459|     ).toThrow()\n       |       ^\n    460|   })\n    461|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯\n\n FAIL  |main| src/middleware/basic-auth/index.test.ts > Basic Auth with non-string credentials > Should throw an error if the password of an additional user is undefined\nAssertionError: expected [Function] to throw an error\n ❯ src/middleware/basic-auth/index.test.ts:468:7\n    466|         { username: 'hono-b', password: undefined as unknown as string…\n    467|       )\n    468|     ).toThrow()\n       |       ^\n    469|   })\n    470|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯\n\n\n Test Files  1 failed (1)\n      Tests  5 failed | 19 passed (24)\n   Start at  16:17:39\n   Duration  872ms (transform 68%, tests 21%, import 11%, worker 1%)\n",
+  "kind": "trace"
+ }
+]

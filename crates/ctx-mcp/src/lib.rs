@@ -26,7 +26,19 @@ const UNSUPPORTED_VERSION: i64 = -32022;
 const INSTRUCTIONS: &str = "Before you change code, call ctx_seed once with the task, any stack trace and any \
 failing test. It returns the relevant code, its callers and its tests, so do not search or read files first. \
 If something is missing, call ctx_expand with a reason; the same applies to files you want to create or change \
-outside the bundle. When you are done, call ctx_verify. The work is finished when it reports GREEN.";
+outside the bundle.";
+const CHECK_YOURSELF: &str =
+    " When you are done, call ctx_verify. The work is finished when it reports GREEN.";
+const CHECK_BY_HOOK: &str =
+    " When you stop, the result is checked automatically; there is no need to call ctx_verify.";
+
+/// Where and how a server runs.
+#[derive(Clone, Copy)]
+pub struct Options<'a> {
+    pub dir: &'a Path,
+    /// The agent has a stop hook that runs the gate, so asking for it would only cost a round.
+    pub gate_hook: bool,
+}
 
 struct Failure {
     code: i64,
@@ -41,7 +53,7 @@ impl Failure {
 }
 
 /// Serves until the client closes the input.
-pub fn serve(dir: &Path, mut input: impl BufRead, mut output: impl Write) -> Result<()> {
+pub fn serve(opts: Options, mut input: impl BufRead, mut output: impl Write) -> Result<()> {
     let mut line = Vec::new();
     loop {
         line.clear();
@@ -51,14 +63,14 @@ pub fn serve(dir: &Path, mut input: impl BufRead, mut output: impl Write) -> Res
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        if let Some(answer) = handle(dir, &line) {
+        if let Some(answer) = handle(opts, &line) {
             writeln!(output, "{answer}")?;
             output.flush()?;
         }
     }
 }
 
-fn handle(dir: &Path, line: &[u8]) -> Option<Value> {
+fn handle(opts: Options, line: &[u8]) -> Option<Value> {
     let msg: Value = match serde_json::from_slice(line) {
         Ok(m) => m,
         Err(e) => return Some(error(Value::Null, Failure::new(PARSE_ERROR, e.to_string()))),
@@ -71,7 +83,7 @@ fn handle(dir: &Path, line: &[u8]) -> Option<Value> {
         return (!is_answer).then(|| error(id.unwrap_or(Value::Null), bad));
     };
     let id = id?; // a notification; none of them needs a reaction
-    Some(match call(dir, method, &msg["params"]) {
+    Some(match call(opts, method, &msg["params"]) {
         Ok(result) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
         Err(f) => error(id, f),
     })
@@ -85,7 +97,7 @@ fn error(id: Value, f: Failure) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": e})
 }
 
-fn call(dir: &Path, method: &str, params: &Value) -> Result<Value, Failure> {
+fn call(opts: Options, method: &str, params: &Value) -> Result<Value, Failure> {
     let version = params["_meta"][META_VERSION].as_str();
     if let Some(v) = version {
         if v != MODERN {
@@ -100,12 +112,14 @@ fn call(dir: &Path, method: &str, params: &Value) -> Result<Value, Failure> {
     }
     let server = json!({"name": "ctx", "version": env!("CARGO_PKG_VERSION")});
     let capabilities = json!({"tools": {}});
+    let instructions =
+        format!("{INSTRUCTIONS}{}", if opts.gate_hook { CHECK_BY_HOOK } else { CHECK_YOURSELF });
     let mut result = match method {
         "server/discover" if version.is_none() => {
             return Err(Failure::new(INVALID_PARAMS, format!("_meta lacks {META_VERSION}")));
         }
         "server/discover" => json!({
-            "supportedVersions": [MODERN], "capabilities": capabilities, "instructions": INSTRUCTIONS,
+            "supportedVersions": [MODERN], "capabilities": capabilities, "instructions": instructions,
             "ttlMs": 3_600_000, "cacheScope": "public",
         }),
         "initialize" if version.is_none() => {
@@ -113,12 +127,12 @@ fn call(dir: &Path, method: &str, params: &Value) -> Result<Value, Failure> {
             let agreed = LEGACY.iter().find(|v| **v == wanted).unwrap_or(&LEGACY[0]);
             return Ok(json!({
                 "protocolVersion": agreed, "capabilities": capabilities, "serverInfo": server,
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions,
             }));
         }
         "ping" if version.is_none() => return Ok(json!({})),
         "tools/list" => {
-            let mut r = json!({"tools": tools::list()});
+            let mut r = json!({"tools": tools::list(opts.gate_hook)});
             if version.is_some() {
                 (r["ttlMs"], r["cacheScope"]) = (json!(3_600_000), json!("public"));
             }
@@ -126,7 +140,7 @@ fn call(dir: &Path, method: &str, params: &Value) -> Result<Value, Failure> {
         }
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default();
-            let (text, failed) = match tools::call(dir, name, &params["arguments"]) {
+            let (text, failed) = match tools::call(opts.dir, name, &params["arguments"]) {
                 None => return Err(Failure::new(INVALID_PARAMS, format!("unknown tool: {name}"))),
                 Some(Ok(text)) => (text, false),
                 Some(Err(e)) => (format!("{e:#}"), true),
@@ -148,7 +162,8 @@ mod tests {
 
     fn ask(lines: &str) -> Vec<Value> {
         let mut out = Vec::new();
-        serve(Path::new("/nonexistent"), lines.as_bytes(), &mut out).unwrap();
+        serve(Options { dir: Path::new("/nonexistent"), gate_hook: false }, lines.as_bytes(), &mut out)
+            .unwrap();
         String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
     }
 

@@ -25,12 +25,14 @@ Datei gleichen Namens, den Inhalt zusammenführen statt überschreiben.
 Was die Hooks tun:
 
 - **SessionStart** vergisst das Bündel einer früheren Sitzung. Nach `/resume` und Kompaktierung bleibt es aktiv.
-- **PreToolUse** lehnt eine Suche (`Grep`, `Glob`, `grep`, `rg`, `find` … in Bash) beim ersten Mal ab und zeigt, was
-  im Bündel steht. Dieselbe Suche noch einmal läuft durch, ebenso jede Suche nach der ersten Änderung. Beides
-  erscheint im Gate als Fremdzugriff. Ohne aktives Bündel tut der Hook nichts.
+- **PreToolUse** beantwortet eine Suche (`Grep`, oder `grep`, `rg` … in Bash) aus dem Bündel, wenn das Gesuchte dort
+  definiert ist: Er lehnt sie ab und liefert die Trefferzeilen gleich mit. Dieselbe Suche noch einmal läuft durch,
+  ebenso jede, die das Bündel nicht beantworten kann, und jede nach der ersten Änderung. Diese erscheinen im Gate als
+  Fremdzugriff. Ohne aktives Bündel tut der Hook nichts.
 - **Stop** startet `ctx verify`, wenn es ungeprüfte Änderungen gibt, und schickt den Agenten bei Rot zurück. Nach drei
   Blockaden ohne neue Änderung oder acht insgesamt gibt der Hook auf und meldet dem Benutzer, dass die Arbeit nicht
-  fertig ist. Muss nur noch ein Mensch entscheiden (Invariante, fehlendes Testkommando), blockiert er einmal.
+  fertig ist. Deshalb startet der Server hier mit `--gate-hook`: Er bittet das Modell nicht mehr um `ctx_verify`, das
+  wäre eine Runde ohne neue Erkenntnis. Muss nur noch ein Mensch entscheiden (Invariante, fehlendes Testkommando), blockiert er einmal.
 
 ## Codex und andere CLIs
 

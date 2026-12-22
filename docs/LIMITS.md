@@ -38,4 +38,7 @@
 - Welche Suchen und Lesezugriffe in einem Bash-Befehl stecken, erkennt der Hook nur ungefähr. Python-Einzeiler, Skripte
   und Unteragenten mit eigenen Werkzeugen sieht er nicht.
 - Dateien, die während des Testlaufs neu entstehen, rechnet das Gate den Tests zu, nicht dem Agenten.
+- `ctx route` zählt Aufrufer bis zur zweiten Ebene, Seeds ohne Test und Invarianten. Gewichte und Schwellen (25, 60)
+  sind gesetzt, nicht gemessen. Kein Adapter wechselt das Modell von selbst.
+- Eine Notiz (`ctx remember`) hängt am Text *einer* Definition. Ändert sich nur, was diese aufruft, bleibt sie gültig.
 - Cursor und Copilot haben kein automatisches Gate. Ob sie sich an die Regel halten, ist nicht gemessen.

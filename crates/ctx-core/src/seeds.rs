@@ -175,6 +175,7 @@ pub fn collect(repo: &Repo, g: &Graph, req: &Request) -> Seeds {
     // F: failing tests, given explicitly or found in runner output.
     let mut tests = req.failing_tests.clone();
     tests.extend(failing_in(&all_text));
+    tests.extend(unittest_ids(&all_text).iter().filter_map(|id| find_dotted_test(repo, g, id)));
     let mut done = BTreeSet::new();
     for t in tests {
         if !done.insert(t.clone()) {
@@ -230,6 +231,12 @@ pub fn collect(repo: &Repo, g: &Graph, req: &Request) -> Seeds {
         }
     }
 
+    for stem in stems_in(&prose) {
+        if let Some(f) = find_stem(g, &stem) {
+            acc.add(g.module(f), None, RESOLVED, "path in task".into(), |s| s.p = s.p.max(700));
+        }
+    }
+
     names(g, &prose, &mut acc, &mut out);
     messages(repo, g, &all_text, &mut acc);
     let weak = words(g, &prose);
@@ -281,12 +288,35 @@ static EXCEPTION: LazyLock<Regex> =
 static FAILING: LazyLock<[Regex; 2]> = LazyLock::new(|| {
     [
         Regex::new(r"(?m)^(?:FAILED|ERROR) (\S+?\.py(?:::[^\s\[]+)?)").unwrap(),
-        Regex::new(r"(?m)^\s*(?:FAIL|×|✗)\s+(\S+\.(?:test|spec)\.\w+(?: > .+)?)").unwrap(),
+        // Vitest puts the project in front: ` FAIL  |main| src/a.test.ts > …`
+        Regex::new(r"(?m)^\s*(?:FAIL|×|✗)\s+(?:\|[^|\n]+\|\s+)?(\S+\.(?:test|spec)\.\w+(?: > .+)?)").unwrap(),
     ]
 });
 
 fn failing_in(text: &str) -> Vec<String> {
     FAILING.iter().flat_map(|re| re.captures_iter(text).map(|c| c[1].trim().to_string())).collect()
+}
+
+static UNITTEST: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^(?:FAIL|ERROR): (\w+) \(([\w.]+)\)").unwrap());
+
+/// `FAIL: test_x (app.tests.CaseTest.test_x)`; before Python 3.11 without the last part.
+fn unittest_ids(text: &str) -> Vec<String> {
+    UNITTEST
+        .captures_iter(text)
+        .map(|c| {
+            if c[2].ends_with(&format!(".{}", &c[1])) { c[2].into() } else { format!("{}.{}", &c[2], &c[1]) }
+        })
+        .collect()
+}
+
+/// `app.tests.CaseTest.test_x` → `tests/app/tests.py::CaseTest.test_x`, if exactly one file fits.
+fn find_dotted_test(repo: &Repo, g: &Graph, id: &str) -> Option<String> {
+    let parts: Vec<&str> = id.split('.').collect();
+    (1..parts.len()).rev().find_map(|n| match find_file(repo, g, &format!("{}.py", parts[..n].join("/"))) {
+        Found::One(f, _) => Some(format!("{}::{}", g.files[f as usize].path, parts[n..].join("::"))),
+        _ => None,
+    })
 }
 
 fn find_test(g: &Graph, file: u32, name: &str) -> Option<u32> {
@@ -308,6 +338,30 @@ fn paths_in(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
+static STEMS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w@\-]+(?:/[\w\-]+)+").unwrap());
+
+/// `utils/mime`, the way imports and commit messages write it.
+fn stems_in(text: &str) -> BTreeSet<String> {
+    STEMS
+        .find_iter(text)
+        .filter(|m| !text[m.end()..].starts_with(['.', '/']) && !text[..m.start()].ends_with(['.', '/', ':']))
+        .map(|m| m.as_str().to_string())
+        .collect()
+}
+
+/// The one source file with this name, or none.
+fn find_stem(g: &Graph, stem: &str) -> Option<u32> {
+    let suffix = format!("/{stem}");
+    let mut hits = (0..g.files.len() as u32).filter(|&f| {
+        let f = &g.files[f as usize];
+        let name = f.path.rsplit_once('.').map_or(f.path.as_str(), |x| x.0);
+        !f.is_test
+            && ctx_parse::Lang::from_path(&f.path).is_some()
+            && (name == stem || name.ends_with(&suffix))
+    });
+    hits.next().filter(|_| hits.next().is_none())
+}
+
 static IDENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(`?)([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(\(|`)?").unwrap());
 
@@ -318,14 +372,24 @@ fn looks_like_code(w: &str) -> bool {
         || b.windows(2).any(|p| p[0].is_ascii_lowercase() && p[1].is_ascii_uppercase())
 }
 
+/// What precedes the first word of a sentence. A colon is no end: `TypeError in: Client`.
+fn is_sentence_end(before: &str) -> bool {
+    let before = before.trim_end_matches([' ', '"', '\'', '(', '*', '-']);
+    before.is_empty() || before.ends_with(['.', '!', '?', '\n'])
+}
+
 /// N: identifiers from the task that name a definition.
 fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) {
     let mut wanted: BTreeMap<String, bool> = BTreeMap::new();
     for c in IDENT.captures_iter(text) {
         let ident = c[2].to_string();
         let marked = !c[1].is_empty() || c.get(3).is_some();
-        let e = wanted.entry(ident.clone()).or_insert(false);
-        *e |= marked || looks_like_code(&ident) || ident.contains('.');
+        let code = marked || looks_like_code(&ident) || ident.contains('.');
+        // Every sentence starts with a capital; that does not make `Bug` a class.
+        if !code && is_sentence_end(&text[..c.get(0).unwrap().start()]) {
+            continue;
+        }
+        *wanted.entry(ident).or_insert(false) |= code;
     }
     let mut by_name: HashMap<&str, Vec<u32>> = HashMap::new();
     for (i, n) in g.nodes.iter().enumerate() {
@@ -389,8 +453,10 @@ fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) {
         }
     }
     found.sort_by_key(|f| (Reverse(f.0), f.1));
+    // A name with several owners is a guess. It only starts a bundle if nothing better does.
+    let solid = !acc.map.is_empty() || found.iter().any(|f| f.2 == RESOLVED);
     for (i, (n, node, conf, why)) in found.into_iter().enumerate() {
-        if i < MAX_NAME_SEEDS {
+        if i < MAX_NAME_SEEDS && (conf == RESOLVED || !solid || acc.map.contains_key(&node)) {
             acc.add(node, None, conf, why, |s| s.n = s.n.max(n));
         } else {
             let signals = Signals { n, ..Default::default() };
@@ -446,7 +512,7 @@ const STOPWORDS: &[&str] = &[
 ];
 
 /// `parseHTTPHeader_v2` → `parse`, `http`, `header`
-fn subwords(s: &str) -> Vec<String> {
+pub(crate) fn subwords(s: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
     let chars: Vec<char> = s.chars().collect();
@@ -605,6 +671,23 @@ mod tests {
     fn failing_tests_are_read_from_runner_output() {
         let t = "FAILED tests/test_a.py::TestX::test_y[1-2] - assert\n FAIL  src/a.test.ts > retry > waits\n";
         assert_eq!(failing_in(t), ["tests/test_a.py::TestX::test_y", "src/a.test.ts > retry > waits"]);
+        assert_eq!(failing_in(" FAIL  |main| src/a.test.ts > waits\n"), ["src/a.test.ts > waits"]);
+        let t = "FAIL: test_x (app.tests.Case.test_x)\nERROR: test_y (app.tests.Case) (tag='a')\n";
+        assert_eq!(unittest_ids(t), ["app.tests.Case.test_x", "app.tests.Case.test_y"]);
+    }
+
+    #[test]
+    fn paths_without_extension() {
+        assert_eq!(
+            stems_in("utils/mime: wrong, see src/a.ts and https://x.org/a/b").into_iter().collect::<Vec<_>>(),
+            ["utils/mime"]
+        );
+    }
+
+    #[test]
+    fn sentence_starts() {
+        assert!(is_sentence_end("") && is_sentence_end("It fails. ") && is_sentence_end("Title\n\n"));
+        assert!(!is_sentence_end("the ") && !is_sentence_end("in: "));
     }
 
     #[test]

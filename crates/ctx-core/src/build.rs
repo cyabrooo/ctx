@@ -10,7 +10,7 @@ use crate::seeds::{self, Request};
 use crate::tokens::{self, BYTES_PER_TOKEN};
 use crate::{config, expand};
 use anyhow::{Result, bail};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 #[derive(Debug)]
@@ -104,7 +104,7 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
         bail!("an expansion needs a reason");
     }
     let src = Source::new(repo);
-    let why = format!("requested: {}", clip(&want.reason, 80));
+    let (reason, why) = (want.reason.clone(), format!("requested: {}", clip(&want.reason, 80)));
     let mut added = Added::default();
     let mut items: Vec<Item> = Vec::new();
     let mut push = |path: &str, start, end| {
@@ -129,7 +129,21 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
             _ if lines == 0 => push(&path, 0, 0),
             Some((a, z)) if a >= 1 && a <= z && a <= lines => push(&path, a, z.min(lines)),
             Some(_) => added.missing.push(format!("{p}: file has {lines} lines")),
-            None => push(&path, 1, lines),
+            None => {
+                let size = tokens::estimate(src.text(&path, 1, lines).len());
+                if size <= WHOLE_FILE {
+                    push(&path, 1, lines);
+                    continue;
+                }
+                // The head puts the file into the bundle, the outline shows what else there is.
+                let first = g.nodes_of(f).skip(1).map(|n| g.nodes[n as usize].start).min();
+                push(&path, 1, first.unwrap_or(1).saturating_sub(1).clamp(1, 40.min(lines)));
+                let all = Item { path: path.clone(), start: 1, end: lines, why: String::new(), conf: EXACT };
+                added.missing.push(format!(
+                    "{path}: only its head, all {lines} lines are about {size} tokens. Request the parts you need{}",
+                    outline(g, &all, &reason)
+                ));
+            }
         }
     }
     for s in &want.symbols {
@@ -148,7 +162,7 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
             hits.retain(|&h| !g.is_test(h));
         }
         match hits.len() {
-            0 => added.missing.push(format!("{s}: no such symbol in the index")),
+            0 => added.missing.push(format!("{s}: no such symbol in the index{}", mentions(repo, name))),
             1..=5 => {
                 for h in hits {
                     let n = &g.nodes[h as usize];
@@ -186,9 +200,29 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
     let total = b.budget as usize * BYTES_PER_TOKEN;
     let limit = total.saturating_sub(frame);
     if !layout.add(&items, limit) {
-        layout.add(&items, usize::MAX);
-        let minimum = tokens::estimate(frame + layout.bytes());
-        return Err(BudgetTooSmall { budget: b.budget, minimum }.into());
+        // Not everything fits. Take what does, and say how to ask for a part of the rest.
+        let first = items[0].clone();
+        let mut fitting = Vec::new();
+        for i in items {
+            if layout.add(std::slice::from_ref(&i), limit) {
+                fitting.push(i);
+                continue;
+            }
+            let size = tokens::estimate(src.text(&i.path, i.start, i.end).len());
+            let left = (limit - layout.bytes().min(limit)) / BYTES_PER_TOKEN;
+            let parts = outline(g, &i, &reason);
+            added.missing.push(format!(
+                "{}:{}-{}: about {size} tokens, {left} are left. Request a part{parts}",
+                i.path, i.start, i.end
+            ));
+        }
+        items = fitting;
+        if items.is_empty() {
+            layout.add(&[first], usize::MAX);
+            let minimum = tokens::estimate(frame + layout.bytes());
+            let e = anyhow::Error::from(BudgetTooSmall { budget: b.budget, minimum });
+            return Err(e.context(added.missing.join("\n")));
+        }
     }
     (next.blocks, next.tests) = layout.blocks();
     next.seal(&src)?;
@@ -200,6 +234,57 @@ pub fn extend(repo: &Repo, g: &Graph, b: &mut Bundle, want: Expansion) -> Result
     added.blocks = code;
     *b = next;
     Ok(added)
+}
+
+/// Larger files are not added whole, unless a line range asks for it.
+const WHOLE_FILE: u32 = 4000;
+
+/// Class attributes and the like are no symbols, but the text search knows them.
+fn mentions(repo: &Repo, name: &str) -> String {
+    let last = name.rsplit('.').next().unwrap_or(name);
+    let args = ["grep", "-n", "-w", "-I", "-F", "--untracked", "--no-color", "-e", last, "--"];
+    let out = repo.git(&args).unwrap_or_default();
+    let lines: Vec<&str> = out.lines().collect();
+    if last.len() < 4 || lines.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = lines.iter().take(8).map(|l| l.chars().take(140).collect()).collect();
+    let more = lines.len().checked_sub(9).map_or(String::new(), |n| format!("\n… {} more", n + 1));
+    format!("; the text occurs at\n{}{more}", shown.join("\n"))
+}
+
+/// Symbols inside a range that was too large, those the reason speaks of first.
+fn outline(g: &Graph, i: &Item, reason: &str) -> String {
+    const MAX: usize = 20;
+    let words: BTreeSet<String> = seeds::subwords(reason).into_iter().collect();
+    let mut parts: Vec<(usize, u32)> = g
+        .file(&i.path)
+        .into_iter()
+        .flat_map(|f| g.nodes_of(f))
+        .filter(|&n| {
+            let x = &g.nodes[n as usize];
+            x.kind != NodeKind::Module && i.start <= x.start && x.end <= i.end
+        })
+        .map(|n| {
+            (seeds::subwords(g.nodes[n as usize].name()).iter().filter(|w| words.contains(*w)).count(), n)
+        })
+        .collect();
+    let total = parts.len();
+    parts.sort_by_key(|&(hits, n)| (std::cmp::Reverse(hits), g.nodes[n as usize].parent.is_some(), n));
+    parts.truncate(MAX);
+    parts.sort_by_key(|p| p.1);
+    if parts.is_empty() {
+        return ", for example as path:10-60".into();
+    }
+    let list: Vec<String> = parts
+        .iter()
+        .map(|&(_, n)| {
+            let x = &g.nodes[n as usize];
+            format!("{} {}-{}", x.symbol, x.start, x.end)
+        })
+        .collect();
+    let more = if total > MAX { format!(", … ({total} in all)") } else { String::new() };
+    format!(" by range or symbol: {}{more}", list.join(", "))
 }
 
 /// `path:10-20` or `path:10`

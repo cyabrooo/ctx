@@ -11,6 +11,8 @@ const MAX_DEPTH: u32 = 3;
 const MIN_SHARE_PERCENT: u64 = 20;
 /// Tests found by name only, for seeds nothing else covers.
 const MAX_NAMED_TESTS: usize = 3;
+/// Covering tests in one bundle. A few show how the code is used, more only repeat it.
+const MAX_TESTS: usize = 6;
 const MAX_REACHED: usize = 600;
 
 #[derive(Clone, Debug)]
@@ -64,7 +66,13 @@ pub fn reach(g: &Graph, s: &Seeds) -> Vec<Reached> {
         if cur.depth >= MAX_DEPTH || (g.is_test(node) && !cur.is_seed) {
             continue;
         }
-        for (next, factor, conf, why) in neighbours(g, node, cur.is_seed) {
+        // What a failing test exercises is under suspicion as a whole, not only its header.
+        let suspect = cur.depth == 1
+            && g.nodes[node as usize].kind == NodeKind::Class
+            && g.in_edges(node).any(|e| {
+                e.conf >= DERIVED && g.is_test(e.src) && best.get(&e.src).is_some_and(|b| b.is_seed)
+            });
+        for (next, factor, conf, why) in neighbours(g, node, cur.is_seed, suspect) {
             // Only tests that reach a seed help: directly, or through one of its callers.
             let near = cur.is_seed || (cur.depth == 1 && cur.why.starts_with("caller of"));
             if g.is_test(next) && !g.is_test(node) && !near {
@@ -104,6 +112,19 @@ pub fn reach(g: &Graph, s: &Seeds) -> Vec<Reached> {
         }
     }
     out.sort_by_key(|r| (Reverse(r.score), r.node));
+    // A test linked by nothing but a name may have nothing to do with the seeds, and the
+    // gate would run it all the same. It only counts where nothing better covers them.
+    let covering = |r: &Reached| !r.is_seed && g.is_test(r.node) && r.why.starts_with("cover");
+    let solid = out.iter().any(|r| r.conf >= RESOLVED && (covering(r) || (r.is_seed && g.is_test(r.node))));
+    let mut tests = 0;
+    out.retain(|r| {
+        let extra = covering(r);
+        if extra && solid && r.conf < RESOLVED {
+            return false;
+        }
+        tests += usize::from(extra);
+        !extra || tests <= MAX_TESTS
+    });
     out
 }
 
@@ -149,7 +170,7 @@ fn normal(s: &str) -> String {
 }
 
 /// `(node, factor in thousandths, confidence, provenance)`
-fn neighbours(g: &Graph, node: u32, is_seed: bool) -> Vec<(u32, u64, Conf, String)> {
+fn neighbours(g: &Graph, node: u32, is_seed: bool, suspect: bool) -> Vec<(u32, u64, Conf, String)> {
     let mut out = Vec::new();
     let me = &g.nodes[node as usize];
     let label = |n: u32| match g.nodes[n as usize].kind {
@@ -201,7 +222,7 @@ fn neighbours(g: &Graph, node: u32, is_seed: bool) -> Vec<(u32, u64, Conf, Strin
     } else if me.kind != NodeKind::Module && is_seed {
         out.push((g.module(me.file), 250, EXACT, format!("imports for {name}")));
     }
-    if is_seed && matches!(me.kind, NodeKind::Class | NodeKind::Module | NodeKind::Test) {
+    if (is_seed || suspect) && matches!(me.kind, NodeKind::Class | NodeKind::Module | NodeKind::Test) {
         for n in g.nodes_of(me.file).skip(1) {
             let child = &g.nodes[n as usize];
             let mine = match me.kind {
@@ -209,7 +230,8 @@ fn neighbours(g: &Graph, node: u32, is_seed: bool) -> Vec<(u32, u64, Conf, Strin
                 _ => child.parent == Some(node),
             };
             if mine {
-                out.push((n, 250, EXACT, format!("defined in {name}")));
+                let factor = if suspect { 500 } else { 250 };
+                out.push((n, factor, EXACT, format!("defined in {name}")));
             }
         }
     }

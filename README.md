@@ -38,6 +38,15 @@ ctx verify                                                          # Abschluss 
 ctx ack I-3 --reason "Faktor unverändert"                           # berührte Invariante bestätigen (Mensch)
 ```
 
+Dazu:
+
+```
+ctx route                                                           # Sprengradius, Modell und Aufwand je Schritt
+ctx remember --at lib/retry.ts#retry "Pausen in Millisekunden"      # Notiz, gültig bis sich der Code ändert
+ctx memory                                                          # Notizen und ob sie noch gelten
+ctx stats                                                           # was das lokale Protokoll sagt
+```
+
 Mit einem Agenten: [adapters/](adapters/README.md) für Claude Code, Codex, Cursor, Copilot, die rohe API und CI.
 
 Mehr dazu: [Format und Bewertung](docs/FORMAT.md) · [Grenzen](docs/LIMITS.md) · [Bedrohungsmodell](docs/THREATS.md) ·
