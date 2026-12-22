@@ -139,9 +139,8 @@ def run(ctx, name):
     for k in want.keys() - KEYS:
         c.true(k, False, "unknown key")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        outputs = []
-        for n in ("a", "b"):
-            repo = pathlib.Path(tmp).resolve() / n
+        def build(n):
+            repo, c = pathlib.Path(tmp).resolve() / n, Check()
             setup(src, repo)
             for r in want.get("coverage", []):
                 p = sh(repo, ctx, "index", "--coverage", src / r["report"], "--coverage-test", r["test"])
@@ -150,11 +149,14 @@ def run(ctx, name):
             # Backwards, so that the bundle of the first run is the one the gate sees.
             for k, r in reversed(want["runs"].items()):
                 p = sh(repo, ctx, "build", "--task-file", src / "task.txt", *r["args"])
-                if n == "a":
-                    check_run(c, k, r, repo, p)
+                check_run(c, k, r, repo, p)
                 got.append((p.returncode, p.stdout, p.stderr))
-            outputs.append((got, (repo / ".ctx/current.json").read_bytes(), (repo / ".ctx/current.xml").read_bytes()))
-        c.true("determinism", outputs[0] == outputs[1], "two runs gave different bytes")
+            return c.errors, (got, (repo / ".ctx/current.json").read_bytes(), (repo / ".ctx/current.xml").read_bytes())
+
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            (errors, first), (_, second) = pool.map(build, ("a", "b"))
+        c.errors += errors
+        c.true("determinism", first == second, "two runs gave different bytes")
         check_gate(c, ctx, pathlib.Path(tmp).resolve() / "a", want.get("gate", {}))
     return name, c.errors, time.monotonic() - start
 
@@ -170,14 +172,13 @@ def main():
     if unknown := set(chosen) - set(names):
         sys.exit(f"no such fixture: {', '.join(sorted(unknown))}; there are {', '.join(names)}")
     ctx, start, bad = binary(), time.monotonic(), 0
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        for name, errors, seconds in pool.map(lambda n: run(ctx, n), chosen):
-            if seconds > MAX_SECONDS:
-                errors.append(f"time: expected at most {MAX_SECONDS} s, took {seconds:.1f} s")
-            print(f"{'FAIL' if errors else 'ok  '} {name} ({seconds:.2f} s)")
-            for e in errors:
-                print(f"     fixtures/{name}/expected.json {e}")
-            bad += bool(errors)
+    for name, errors, seconds in (run(ctx, n) for n in chosen):  # one by one: the time of each is checked
+        if seconds > MAX_SECONDS:
+            errors.append(f"time: expected at most {MAX_SECONDS} s, took {seconds:.1f} s")
+        print(f"{'FAIL' if errors else 'ok  '} {name} ({seconds:.2f} s)")
+        for e in errors:
+            print(f"     fixtures/{name}/expected.json {e}")
+        bad += bool(errors)
     total = time.monotonic() - start
     if total > MAX_TOTAL:
         print(f"FAIL all fixtures together took {total:.1f} s, the limit is {MAX_TOTAL} s")
