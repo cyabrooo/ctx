@@ -1,0 +1,66 @@
+seeds: 40 of 58 required test files notice when these are broken
+  not: django-3f079b9d tests/admin_docs/test_utils.py
+  not: django-3f079b9d tests/template_tests/utils.py
+  not: django-8e3dec67 tests/async/test_async_queryset.py
+  not: django-8e3dec67 tests/model_forms/tests.py
+  not: django-308b6d6a tests/decorators/test_cache.py
+  not: django-308b6d6a tests/requests_tests/test_accept_header.py
+  not: scrapy-e8c708f8 tests/test_settings/__init__.py
+  not: sphinx-2ac430c6 tests/test_ext_autodoc/test_ext_autodoc_names.py
+  not: sphinx-2364f169 tests/test_roles.py
+  not: networkx-c70ef2a5 networkx/algorithms/approximation/tests/test_traveling_salesman.py
+  not: networkx-c70ef2a5 networkx/algorithms/centrality/tests/test_closeness_centrality.py
+  not: networkx-c70ef2a5 networkx/algorithms/shortest_paths/tests/test_generic.py
+  not: networkx-1855ff64 networkx/algorithms/tests/test_swap.py
+  not: networkx-1855ff64 networkx/generators/tests/test_small.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_filesystem.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_set_cwd.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_tmpdir.py
+  not: ansible-c7c01063 test/units/module_utils/urls/test_urls.py
+fix: 31 of 62 required test files notice when these are broken
+  not: django-3f079b9d tests/admin_docs/test_utils.py
+  not: django-3f079b9d tests/admin_docs/test_views.py
+  not: django-3f079b9d tests/admin_utils/tests.py
+  not: django-3f079b9d tests/auth_tests/test_hashers.py
+  not: django-3f079b9d tests/cache/tests.py
+  not: django-3f079b9d tests/template_tests/utils.py
+  not: django-3f079b9d tests/test_utils/tests.py
+  not: django-308b6d6a tests/csrf_tests/tests.py
+  not: django-308b6d6a tests/decorators/test_cache.py
+  not: django-308b6d6a tests/requests_tests/test_accept_header.py
+  not: django-308b6d6a tests/requests_tests/tests.py
+  not: django-308b6d6a tests/sites_tests/tests.py
+  not: django-308b6d6a tests/view_tests/tests/test_debug.py
+  not: scrapy-bb6dc3ee tests/test_pqueues.py
+  not: scrapy-e8c708f8 tests/test_settings/__init__.py
+  not: scrapy-63d5ce62 tests/test_resolver.py
+  not: sphinx-2ac430c6 tests/test_ext_autodoc/test_ext_autodoc_names.py
+  not: sphinx-2ac430c6 tests/test_extensions/test_ext_doctest.py
+  not: networkx-c70ef2a5 networkx/algorithms/approximation/tests/test_traveling_salesman.py
+  not: networkx-c70ef2a5 networkx/algorithms/centrality/tests/test_closeness_centrality.py
+  not: networkx-c70ef2a5 networkx/algorithms/shortest_paths/tests/test_generic.py
+  not: networkx-1855ff64 networkx/algorithms/bipartite/tests/test_generators.py
+  not: networkx-1855ff64 networkx/algorithms/tests/test_swap.py
+  not: networkx-1855ff64 networkx/generators/tests/test_small.py
+  not: networkx-78192bab networkx/algorithms/tree/tests/test_mst.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_filesystem.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_set_cwd.py
+  not: ansible-e0666475 test/units/module_utils/basic/test_tmpdir.py
+  not: ansible-bf2610eb test/units/module_utils/basic/test_dict_converters.py
+  not: ansible-c7c01063 test/units/module_utils/urls/test_urls.py
+  not: ansible-78c337b8 test/units/plugins/lookup/test_password.py
+  no statement: django-c57c20ff tests/serializers/test_jsonl.py
+  no statement: django-3f079b9d tests/template_tests/syntax_tests/test_firstof.py
+  no statement: django-6b212c29 tests/defer/tests.py
+  no statement: scrapy-953a7f42 tests/test_spider_sitemap.py
+  no statement: scrapy-bb6dc3ee tests/test_downloaderslotssettings.py, tests/test_engine.py
+  no statement: sphinx-8949df49 no linked test required
+  no statement: sphinx-1a62f317 no linked test required
+  no statement: sphinx-58e64d40 no linked test required
+  no statement: networkx-a4dde6c9 no linked test required
+  no statement: networkx-084e8148 no bundle
+  no statement: ansible-e0666475 test/units/module_utils/basic/test_argument_spec.py, test/units/module_utils/basic/test_exit_json.py
+  no statement: ansible-d4acd429 test/units/module_utils/urls/test_urls.py
+  no statement: ansible-76884711 test/units/modules/test_apt_repository.py
+  no statement: ansible-35e81f86 test/units/module_utils/common/validation/test_check_type_int.py
+32 tasks, 5 of them without a linked required test
