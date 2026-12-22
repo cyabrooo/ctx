@@ -103,6 +103,18 @@ Beides ist behoben.
 9. **Dünne Aufgaben bleiben drin.** `scrapy-953a7f42` sagt nur „Fix a merge error“. Die Regel hat sie gezogen, und
    Aussortieren von Hand ist nicht erlaubt.
 
+## Nachtrag nach acht von 150 Läufen: Die Bewertung wird berichtigt
+
+Beim Durchsehen der ersten acht Läufe fiel eine richtige Lösung als `fail` auf (`prettier-089c328c`, `baseline`). Der
+Agent hatte einen eigenen Test dazugelegt, und bei prettier läuft immer das ganze Testverzeichnis. Der Fehler liegt in der
+Bewertung, nicht im Lauf, und trifft alle Arme.
+
+- **Regel für alle 150 Läufe** (`bench/judge.py`): Vom Ergebnis des Agenten zählt nur, was er außerhalb von Tests
+  geändert hat. Dazu kommen die Tests der echten Lösung.
+- Kein Lauf wird dafür wiederholt oder angehalten. Die Änderungen jedes Laufs sind gespeichert.
+- Beide Bewertungen stehen in den Ergebnissen (`outcome`, `first_outcome`), und der Bericht nennt jede Abweichung.
+- Bekannt waren zu diesem Zeitpunkt die acht Läufe; die Regel ändert davon genau den einen.
+
 ## Auswertung (S7), festgelegt vor dem ersten Lauf
 
 `bench/evaluate.py` rechnet, Regeln wie im Auftrag, mit diesen Festlegungen:

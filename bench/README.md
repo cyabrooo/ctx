@@ -33,6 +33,7 @@ python bench/check.py                       # alle Aufgaben: vorher rot, nachher
 python bench/retrieval.py test              # Teil 1: Findet das Bündel die richtigen Dateien? ohne Modell, ca. 1 min
 python bench/run.py --model MODELL --budget 5 --out work/neu.jsonl     # Teil 2: Agent, alle Arme
 python bench/report.py                      # Bericht zu Runde 1
+python bench/judge.py > bench/results/round2/runs.jsonl    # Runde 2 einheitlich bewerten
 python bench/evaluate.py                    # Tabellen und Urteil zu Runde 2
 python bench/required.py                    # Haben die Pflichttests mit den Seeds zu tun? ohne Modell
 python -m unittest discover -s bench        # Tests der Statistik

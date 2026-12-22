@@ -7,6 +7,8 @@ from common import difference, wilson
 from mine import text_of
 from run import CHEAT, broken, outcome
 import evaluate
+import judge
+from common import load
 import ledger
 
 
@@ -38,6 +40,15 @@ class Statistics(unittest.TestCase):
         d2, low2, high2 = evaluate.paired_difference(1, 9, 30)
         self.assertAlmostEqual(low2, -high, 6)
         self.assertAlmostEqual(high2, -low, 6)
+
+    def test_judge_ignores_tests_of_the_agent(self):
+        d = "diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n@@ -1 +1 @@\n-a\n+diff --git\n"
+        for f in ("tests/x/test_a.py", "test/units/a.py", "nx/a/tests/test_b.py", "p/__tests__/a.spec.ts", "src/a.test.tsx"):
+            self.assertEqual(judge.source_part(d.format(f)), "", f)
+        for f in ("django/test/client.py", "src/helper/testing/index.ts", "scrapy/utils/test.py"):
+            self.assertEqual(judge.source_part(d.format(f)), d.format(f), f)
+        for t in load("round2"):
+            self.assertFalse([f for f in t["gold"] if judge.TESTS.search(f)], t["id"])
 
     def test_quotient(self):
         self.assertAlmostEqual(evaluate.quotient([(1, 2), (8, 4)])[0], 1.0, 9)
