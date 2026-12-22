@@ -70,6 +70,8 @@ Blöcken das stärkste der Teile. Im Sidecar stehen Werte als Tausendstel (`700`
 
 Der Aufschluss multipliziert den Wert je Kante mit Kantenart und Vertrauen und dämpft viel benutzten Code. Nachbarn
 unter 20 % des besten Seeds entfallen: Das Bündel wird nicht aufgefüllt, nur weil Budget übrig ist.
+Höchstens sechs abdeckende Tests kommen mit. Tests, die nur dem Namen nach passen, entfallen, sobald es einen
+belegten gibt. Von einer Klasse, die ein roter Test benutzt, kommen auch die Methoden ins Bündel.
 Gerechnet wird ganzzahlig, damit das Ergebnis auf jeder Plattform gleich ist.
 
 ## Budget
@@ -82,6 +84,12 @@ Für Text in nicht-lateinischer Schrift kann sie zu niedrig sein.
 Reserven: 15 % Tests, 10 % Invarianten, 5 % Erweiterung. Die ersten beiden fallen zurück, wenn sie nicht gebraucht
 werden, und Seeds dürfen sie nutzen. Die letzten 5 % vergibt nur `ctx expand`. Passen die Seeds nicht, endet
 `ctx build` mit Code 3 und nennt das Mindestbudget.
+
+## Erweiterung
+
+`ctx expand` liefert nur den Nachtrag. Ganze Dateien über 4000 Tokens kommen mit Kopf und Gliederung statt vollständig;
+Zeilenbereiche und Symbole daraus lassen sich gezielt nachfordern. Was nicht mehr passt oder nicht existiert, steht
+unter `<missing>`. Passt gar nichts, endet der Befehl mit Code 3.
 
 ## Invarianten
 
@@ -103,6 +111,26 @@ small = "…"
 medium = "…"
 large = "…"
 ```
+
+## Sprengradius
+
+`ctx route` zählt, von wo aus die Seeds erreichbar sind (zwei Schritte rückwärts, Kanten ab 0.4), und rechnet:
+
+| Teil | Punkte |
+|---|---|
+| Dateien mit Aufrufern | 10 je Verdopplung, höchstens 50 |
+| Seeds ohne Test | Anteil × 25 |
+| Invarianten | 10 je Stück, höchstens 25 |
+
+Unter 25 gilt eine Änderung als klein, ab 60 als groß. Danach richten sich Modell und Aufwand für Ändern und Prüfen,
+für das Verstehen dagegen nach der Sicherheit der Seeds. Die Modellnamen stehen in `[router]`.
+
+## Notizen
+
+`ctx remember --at pfad#symbol "Text"` hängt eine Notiz an eine Definition und speichert deren SHA-1. Stimmt er nicht
+mehr, erscheint der Text nicht mehr im Bündel, sondern nur ein Hinweis unter `<uncertainty>`. Verschieben ändert den
+Fingerabdruck nicht. Dieselbe Notiz noch einmal zu speichern bestätigt sie für den neuen Code. `ctx memory` zeigt den
+Zustand, `ctx memory --prune` löscht Ungültiges.
 
 ## Weitere Dateien
 

@@ -42,3 +42,11 @@ Jede Zeile nennt den Nachweis. Gemessen auf einer VM mit 4 Kernen unter Linux.
 | MCP-Server mit vier Tools | zwei Protokollgenerationen, gegen offizielle Clients geprüft | `ctx-mcp`, `mcp_*` in `agent.rs` |
 | Claude-Code-Adapter, PreToolUse und Stop | echter Lauf mit echtem Modell | `searches_are_redirected_…`, `stop_*`, [E2E.md](E2E.md) |
 | End-to-End-Lauf in allen sechs Adaptern dokumentiert | dokumentiert; **Cursor und Copilot nur simuliert**, Codex und API mit gespieltem Modell | [E2E.md](E2E.md) |
+
+## M5 – Router und Gedächtnis
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Geänderter Code entwertet betroffene Einträge automatisch | erfüllt: nur die Notiz am geänderten Code, Verschieben zählt nicht | `changed_code_invalidates_exactly_the_notes_on_it` |
+| Sprengradius aus Aufrufern, Tests, Invarianten | erfüllt | `the_route_grows_with_callers_missing_tests_and_invariants` |
+| Empfehlung für Modell und Aufwand je Schritt | erfüllt; ob sie Geld spart, ist **nicht gemessen** | derselbe Test |

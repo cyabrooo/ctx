@@ -324,3 +324,38 @@ fn unknown_tasks_are_refused_with_a_hint() {
     assert_eq!(o.status.code(), Some(4));
     assert!(String::from_utf8_lossy(&o.stderr).contains("stack trace"));
 }
+
+/// A test that shares nothing but a name with the seed is noise as soon as a real one is known,
+/// and expensive noise: the gate runs every test of the bundle.
+#[test]
+fn tests_linked_by_name_only_step_aside_for_better_ones() {
+    let lib = "class Query:\n    def contains(self, obj):\n        return obj in self.rows\n";
+    let far = "class GeomTests:\n    def test_contains(self):\n        assert make().contains(1)\n";
+    let pad = "# filler\n".repeat(60);
+    let s = Sandbox::new(&[
+        ("app/query.py", &format!("{lib}{pad}")),
+        ("tests/test_geom.py", &format!("{far}{pad}")),
+    ]);
+    let build = ["build", "--path", "app/query.py#Query.contains"];
+    assert!(s.ctx(0, &build).contains("tests/test_geom.py"), "better than nothing");
+
+    let near = "from app.query import Query\n\n\ndef test_member():\n    q = Query()\n    assert not q.contains(1)\n";
+    s.write("tests/test_query.py", &format!("{near}{pad}"));
+    s.commit("a real test");
+    let b = s.ctx(0, &build);
+    assert!(b.contains("tests/test_query.py") && !b.contains("tests/test_geom.py"), "{b}");
+}
+
+#[test]
+fn the_class_a_failing_test_exercises_comes_with_its_methods() {
+    let methods: String = (0..12)
+        .map(|i| format!("  step{i}(x: number) {{\n    const y = x + {i}\n    return y * 2\n  }}\n\n"))
+        .collect();
+    let test = "import { Router } from './router'\n\ntest('matches', () => {\n  const r = new Router()\n  expect(r['step3'](1)).toBe(8)\n})\n";
+    let s = Sandbox::new(&[
+        ("src/router.ts", &format!("export class Router {{\n{methods}}}\n")),
+        ("src/router.test.ts", test),
+    ]);
+    let b = s.ctx(0, &["build", "--test", "src/router.test.ts > matches"]);
+    assert!(b.contains("step3(x: number)") && b.contains("step11(x: number)"), "{b}");
+}

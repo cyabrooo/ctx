@@ -24,8 +24,8 @@ Nutzen von ctx wird deshalb nicht aus diesen Zahlen abgeleitet, sondern gemessen
 
 ## Messplan
 
-`ctx bench` vergleicht zwei Arme, mit und ohne Bündel: gleiches Modell, gleicher Commit, gleiche Aufgaben,
-zufällige Reihenfolge. Primär zählt die Erfolgsquote mit Wilson-Intervall, sekundär Tokens pro Lösung, Runden
+Der [Bench](bench/README.md) löst 20 echte Fehler mit und ohne Bündel: gleiches Modell, gleicher Commit, gleiche
+Aufgaben, zufällige Reihenfolge. Primär zählt die Erfolgsquote mit Wilson-Intervall, sekundär Tokens pro Lösung, Runden
 bis zur ersten richtigen Datei und der Anteil falscher Dateien. ctx gilt nur dann als nützlich, wenn Tokens
 und Irrelevanz sinken und die Erfolgsquote nicht schlechter wird.
 
