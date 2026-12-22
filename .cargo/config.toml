@@ -1,0 +1,3 @@
+# Windows: C-Laufzeit einbinden, damit ctx.exe ohne Installation und Admin-Rechte läuft.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

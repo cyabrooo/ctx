@@ -1,0 +1,22 @@
+# Gepinnte tree-sitter-Grammatiken. crates/ctx-parse/build.rs bricht ab, wenn eine Datei abweicht.
+# python      https://github.com/tree-sitter/tree-sitter-python      v0.25.0  commit 293fdc02038ee2bf0e2e206711b69c90ac0d413f
+# typescript  https://github.com/tree-sitter/tree-sitter-typescript  v0.23.2  commit f975a621f4e7f532fe322e13c4f79495e0a7b2e7
+# Format: sha256  pfad
+d724405ce238a22c0d35769c5a36b386ad5958192efe8bbb304fb2896254575f  python/LICENSE
+a895f10b3cf7b2608f3283b43cd5cfed70971c7ee4a0136abbaaccbc4a7a25e0  python/src/parser.c
+6db82134ac2d4c90a1a1475487a625cface02662ebda9b7478cad9c7147e9afe  python/src/scanner.c
+b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea  python/src/tree_sitter/alloc.h
+5bdf6ed1a78e3409fd443e085ca967a64c188a5d082aaf7f819bccd53a471c94  python/src/tree_sitter/array.h
+180b893c8734778fd32f372dfbc27bd6ad1cd2221f26150b31256ff6716320d2  python/src/tree_sitter/parser.h
+49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559  typescript/LICENSE
+da66ef2bd14a3f7ea743e25ba068c6c9aae2c3509db200ff80c4a0e6116e564c  typescript/common/scanner.h
+1902cb53fa7ff5179df89b2eea863165e84c8cc866226419dc26921d8c055885  typescript/tsx/src/parser.c
+d563cd30b2f39718c9ae4292795c5ce03a2ad01954ba3a86ef84c2781a736673  typescript/tsx/src/scanner.c
+b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea  typescript/tsx/src/tree_sitter/alloc.h
+4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1  typescript/tsx/src/tree_sitter/array.h
+a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a  typescript/tsx/src/tree_sitter/parser.h
+74fe453edd70f4eae9af0a1050cbd7943d8971d59165b6aaebbaa0a0b716d1aa  typescript/typescript/src/parser.c
+9125013b42cb888379d9be909f1d73dfb75a37626c2cdbf4122718a2b431a6d3  typescript/typescript/src/scanner.c
+b29c1c9fb7cc82f58c84b376df1297d6e2737a1d655fd356db0859e3c29c2fea  typescript/typescript/src/tree_sitter/alloc.h
+4ff743903dc46f5db6aa54f31c6b4d160a8a9779e5b2ab1ee59ae7ebcd850ea1  typescript/typescript/src/tree_sitter/array.h
+a1f6ef161fbaf48a0e10fca90ef5290a062462b307b3898aa562993853b9f80a  typescript/typescript/src/tree_sitter/parser.h
