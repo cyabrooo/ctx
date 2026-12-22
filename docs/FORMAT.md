@@ -110,8 +110,9 @@ und VS Code braucht der Tokenizer `o200k_base` im Mittel 4,1 bis 4,6 Bytes pro T
 niedrig (viele Sonderzeichen oder Zahlen). „Budget wird nie überschritten“ gilt also für die Schätzung.
 Für Text in nicht-lateinischer Schrift kann sie zu niedrig sein.
 
-Reserven: 15 % Tests, 10 % Invarianten, 5 % Erweiterung. Die ersten beiden fallen zurück, wenn sie nicht gebraucht
-werden, und Seeds dürfen sie nutzen. Die letzten 5 % vergibt nur `ctx expand`. Passen die Seeds nicht, endet
+Reihenfolge: Seeds, dann Invarianten (höchstens 10 %), dann alles Übrige, auch Tests, nach Wert pro Byte. Für Tests ist
+nichts reserviert; die Pflichtliste gilt auch für Tests, deren Code nicht mehr hineinpasst. 5 % bleiben frei, sie
+vergibt nur `ctx expand`. Passen die Seeds nicht, endet
 `ctx build` mit Code 3 und nennt das Mindestbudget.
 
 ## Erweiterung

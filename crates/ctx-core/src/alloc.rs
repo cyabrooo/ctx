@@ -1,5 +1,5 @@
-//! Fills the budget. Order: seeds (mandatory), tests and invariants from their reserves, then
-//! everything else greedily by density `d(b) = s(b) * c(b) / t(b)`.
+//! Fills the budget. Order: seeds (mandatory), invariants, then everything else, tests
+//! included, greedily by density `d(b) = s(b) * c(b) / t(b)`.
 //!
 //! All accounting is done in bytes of the final rendering, so the guarantee "never above
 //! budget" does not rest on per-item rounding.
@@ -16,9 +16,8 @@ use sha1::{Digest, Sha1};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// Percent of the budget.
-const RESERVE_TESTS: usize = 15;
-const RESERVE_INVARIANTS: usize = 10;
+/// Percent of the budget. The first is a limit, not a reserve: what is not used goes to code.
+const MAX_INVARIANTS: usize = 10;
 pub const RESERVE_EXPANSION: usize = 5;
 
 /// Files shorter than this are always included whole.
@@ -352,13 +351,7 @@ pub fn allocate(
     }
     let mut used = fixed;
 
-    // 2. Tests that cover a seed, best first, from their reserve.
-    let limit = (layout.bytes() + total * RESERVE_TESTS / 100).min(spendable - used);
-    for r in reached.iter().filter(|r| !r.is_seed && g.is_test(r.node) && r.why.starts_with("covers")) {
-        layout.add(&items(g, r), limit);
-    }
-
-    // 3. Invariants and notes of everything reached, best first, from their reserve.
+    // 2. Invariants and notes of everything reached, best first, up to their limit.
     let rank: BTreeMap<u32, usize> = reached.iter().enumerate().map(|(i, r)| (r.node, i)).collect();
     let mut invs: Vec<(usize, Inv, bool)> = g
         .invariants
@@ -394,7 +387,7 @@ pub fn allocate(
         }
     }
     invs.sort_by(|a, b| (a.0, &a.1.id).cmp(&(b.0, &b.1.id)));
-    let mut quota = (total * RESERVE_INVARIANTS / 100).min(spendable - used - layout.bytes());
+    let mut quota = (total * MAX_INVARIANTS / 100).min(spendable - used - layout.bytes());
     let (mut invariants, mut memory) = (Vec::new(), Vec::new());
     let mut dropped = 0;
     for (_, inv, is_note) in invs {
@@ -418,7 +411,7 @@ pub fn allocate(
     invariants.sort_by(|a, b| (&a.id, &a.path, &a.symbol).cmp(&(&b.id, &b.path, &b.symbol)));
     memory.sort_by(|a, b| a.id.cmp(&b.id));
 
-    // 4. Uncertainty at the seeds comes before optional code.
+    // 3. Uncertainty at the seeds comes before optional code.
     let open: Vec<(u32, Doubt)> = reached
         .iter()
         .filter(|r| r.is_seed || !g.is_test(r.node))
@@ -436,7 +429,7 @@ pub fn allocate(
         }
     }
 
-    // 5. The rest by density.
+    // 4. The rest, tests included, by density.
     let mut rest: Vec<(u128, &Reached, Vec<Item>)> = reached
         .iter()
         .filter(|r| !r.is_seed)
@@ -452,7 +445,7 @@ pub fn allocate(
         layout.add(i, spendable - used);
     }
 
-    // 6. Uncertainty inside the chosen code, as far as it fits; the remainder is counted.
+    // 5. Uncertainty inside the chosen code, as far as it fits; the remainder is counted.
     let mut hidden = BTreeSet::new();
     for (n, d) in &open {
         let node = &g.nodes[*n as usize];

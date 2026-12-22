@@ -379,3 +379,28 @@ fn a_long_seed_is_complete_even_with_a_known_line() {
     // One block: the head of the file is close enough to be part of it.
     assert_eq!(blocks, [(Some(1), Some(304))]);
 }
+
+/// Tests get no share of their own: closer code goes first. What is required stays required.
+#[test]
+fn tests_compete_for_the_budget() {
+    let fill = |n: usize| "    # a line that takes up some room in the bundle\n".repeat(n);
+    let s = Sandbox::new(&[
+        (
+            "app/pay.py",
+            &format!("from app.tax import tax_of\n\n\ndef settle(x):\n{}    return tax_of(x)\n", fill(30)),
+        ),
+        ("app/tax.py", &format!("def tax_of(x):\n{}    return x\n", fill(6))),
+        (
+            "tests/test_pay.py",
+            &format!(
+                "from app.pay import settle\n\n\ndef test_settle():\n{}    assert settle(1) == 1\n",
+                fill(6)
+            ),
+        ),
+    ]);
+    let b = build(&s, &["--task", "`settle` is wrong", "--budget", "1110"]);
+    assert_eq!(paths(&b, "blocks"), ["app/pay.py", "app/tax.py"]);
+    assert_eq!((paths(&b, "tests").len(), paths(&b, "required")), (0, vec!["tests/test_pay.py".to_string()]));
+    let b = build(&s, &["--task", "`settle` is wrong"]);
+    assert_eq!(paths(&b, "tests"), ["tests/test_pay.py"]);
+}
