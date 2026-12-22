@@ -40,8 +40,8 @@ enum Cmd {
         /// Keep running and update on file changes
         #[arg(long)]
         watch: bool,
-        /// Import an lcov report to link tests to code
-        #[arg(long, value_name = "LCOV")]
+        /// Import an lcov or Cobertura report to link tests to code
+        #[arg(long, value_name = "REPORT")]
         coverage: Option<PathBuf>,
         /// Test file the report belongs to, if it has no TN: records
         #[arg(long, requires = "coverage")]
@@ -137,6 +137,9 @@ struct BuildArgs {
     /// Print references only, without code
     #[arg(long)]
     refs: bool,
+    /// Negative control for the fixtures: leave out the bodies of the seeds, which must fail
+    #[arg(long, hide = true)]
+    no_seed_body: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, ValueEnum)]
@@ -207,6 +210,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 trace: a.trace.as_deref().map(read_input).transpose()?.unwrap_or_default(),
                 failing_tests: a.tests,
                 paths: a.paths,
+                no_seed_body: a.no_seed_body,
             };
             let b = ops::build(&repo, &req, a.budget, a.expand == Mode::Auto)?;
             print_bundle(&repo, &b, cli.json, a.refs)?;

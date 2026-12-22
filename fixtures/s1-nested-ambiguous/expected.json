@@ -1,0 +1,45 @@
+{
+  "origin": "constructed",
+  "coverage": [
+    {
+      "report": "coverage.xml",
+      "test": "tests/wire/codec.test.ts"
+    }
+  ],
+  "runs": {
+    "bundle": {
+      "args": [
+        "--budget",
+        "40000"
+      ],
+      "exit": 0,
+      "seeds": [
+        "src/wire/codec.ts#Wire.Json.Codec",
+        "src/wire/codec.ts#Wire.Binary.Codec"
+      ],
+      "definitions": [
+        "src/wire/codec.ts:5-17",
+        "src/wire/codec.ts:36-49"
+      ],
+      "blocks": [
+        "src/wire/codec.ts:1-17",
+        "src/wire/codec.ts:26-26",
+        "src/wire/codec.ts:36-49"
+      ],
+      "tests": [
+        "tests/wire/codec.test.ts:1-7"
+      ],
+      "uncertainty": [],
+      "free_percent_min": 85
+    },
+    "no-seed-body": {
+      "args": [
+        "--budget",
+        "40000",
+        "--no-seed-body"
+      ],
+      "exit": 2,
+      "stderr": "ctx: definition body missing: src/wire/codec.ts#Wire.Json.Codec (lines 5-17), src/wire/codec.ts#Wire.Binary.Codec (lines 36-49)"
+    }
+  }
+}

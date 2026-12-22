@@ -1,7 +1,6 @@
 name: ci
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -20,6 +19,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: $(command -v python3 || command -v python) tools/fixtures run
+        shell: bash
 
   adapters:
     runs-on: ubuntu-latest

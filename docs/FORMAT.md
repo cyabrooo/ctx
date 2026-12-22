@@ -70,6 +70,12 @@ Blöcken das stärkste der Teile. Im Sidecar stehen Werte als Tausendstel (`700`
 
 Der Aufschluss multipliziert den Wert je Kante mit Kantenart und Vertrauen und dämpft viel benutzten Code. Nachbarn
 unter 20 % des besten Seeds entfallen: Das Bündel wird nicht aufgefüllt, nur weil Budget übrig ist.
+
+**Rumpfpflicht:** Jeder Seed, der eine Definition ist, steht vollständig im Bündel und vor allen Tests, dazu die Köpfe
+der Klassen und Namespaces, in denen er liegt. Passt das nicht ins Budget, bricht der Lauf mit Exit-Code 3 ab und nennt
+die Größen. Fehlt ein Rumpf aus einem anderen Grund, endet er mit Exit-Code 2 und „definition body missing“.
+Ausgenommen sind Module (sie haben keinen Rumpf) und fehlschlagende Tests.
+
 Höchstens sechs abdeckende Tests kommen mit. Tests, die nur dem Namen nach passen, entfallen, sobald es einen
 belegten gibt. Von einer Klasse, die ein roter Test benutzt, kommen auch die Methoden ins Bündel.
 Gerechnet wird ganzzahlig, damit das Ergebnis auf jeder Plattform gleich ist.

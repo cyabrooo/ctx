@@ -1,0 +1,1 @@
+Decoding loses the last two bytes. The `Codec` is to blame, but the report does not say which one.

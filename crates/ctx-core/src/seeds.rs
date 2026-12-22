@@ -33,6 +33,8 @@ pub struct Request {
     pub failing_tests: Vec<String>,
     /// `path`, `path:line`, `path#symbol`
     pub paths: Vec<String>,
+    /// Leave the bodies of the seeds out. Only good for showing that the check for them works.
+    pub no_seed_body: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -237,9 +239,9 @@ pub fn collect(repo: &Repo, g: &Graph, req: &Request) -> Seeds {
         }
     }
 
-    names(g, &prose, &mut acc, &mut out);
+    let named = names(g, &prose, &mut acc, &mut out);
     messages(repo, g, &all_text, &mut acc);
-    let weak = words(g, &prose);
+    let weak = words(g, &prose, &named);
     if acc.map.is_empty() {
         // Plain prose is all we have; the best matches have to carry the bundle.
         for s in weak.iter().take(MAX_WEAK_SEEDS) {
@@ -378,8 +380,8 @@ fn is_sentence_end(before: &str) -> bool {
     before.is_empty() || before.ends_with(['.', '!', '?', '\n'])
 }
 
-/// N: identifiers from the task that name a definition.
-fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) {
+/// N: identifiers from the task that name a definition. Returns those that became seeds.
+fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) -> BTreeSet<String> {
     let mut wanted: BTreeMap<String, bool> = BTreeMap::new();
     for c in IDENT.captures_iter(text) {
         let ident = c[2].to_string();
@@ -398,6 +400,7 @@ fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) {
         }
     }
     let mut found: Vec<(u64, u32, Conf, String)> = Vec::new();
+    let mut used: BTreeSet<String> = BTreeSet::new();
     for (ident, code) in &wanted {
         let last = ident.rsplit('.').next().unwrap_or(ident);
         let Some(all) = by_name.get(last) else { continue };
@@ -449,20 +452,23 @@ fn names(g: &Graph, text: &str, acc: &mut Acc, out: &mut Seeds) {
         }
         let conf = if k == 1 { RESOLVED } else { DERIVED };
         for n in hits {
-            found.push((1000 / k.isqrt(), n, conf, format!("name {ident} in task")));
+            found.push((1000 / k.isqrt(), n, conf, ident.clone()));
         }
     }
     found.sort_by_key(|f| (Reverse(f.0), f.1));
     // A name with several owners is a guess. It only starts a bundle if nothing better does.
     let solid = !acc.map.is_empty() || found.iter().any(|f| f.2 == RESOLVED);
-    for (i, (n, node, conf, why)) in found.into_iter().enumerate() {
+    for (i, (n, node, conf, ident)) in found.into_iter().enumerate() {
+        let why = format!("name {ident} in task");
         if i < MAX_NAME_SEEDS && (conf == RESOLVED || !solid || acc.map.contains_key(&node)) {
             acc.add(node, None, conf, why, |s| s.n = s.n.max(n));
+            used.insert(ident);
         } else {
             let signals = Signals { n, ..Default::default() };
             out.hints.push(Seed { node, line: None, signals, conf, why });
         }
     }
+    used
 }
 
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| {
@@ -542,7 +548,12 @@ fn stem(w: &str) -> String {
 }
 
 /// Weak part of N: words of the task against the words symbol and file names are made of.
-fn words(g: &Graph, text: &str) -> Vec<Seed> {
+///
+/// A name that led to its definition has done its work. Its parts are part of the vocabulary but
+/// no second hint, or `Routing.PatternRouter` would drag in every other router.
+fn words(g: &Graph, text: &str, named: &BTreeSet<String>) -> Vec<Seed> {
+    let elsewhere = named.iter().fold(text.to_string(), |t, ident| t.replace(ident, " "));
+    let elsewhere: BTreeSet<String> = subwords(&elsewhere).into_iter().collect();
     let task: BTreeSet<String> = text
         .split(|c: char| !c.is_alphanumeric() && c != '_')
         .filter(|w| !STOPWORDS.contains(&w.to_lowercase().as_str()))
@@ -564,7 +575,7 @@ fn words(g: &Graph, text: &str) -> Vec<Seed> {
         })
         .collect();
     for (i, n) in g.nodes.iter().enumerate() {
-        if g.is_test(i as u32) || n.kind == NodeKind::Module {
+        if g.is_test(i as u32) || matches!(n.kind, NodeKind::Module | NodeKind::Namespace) {
             continue;
         }
         let own: BTreeSet<&String> = subwords(&n.symbol).iter().filter_map(|w| task.get(w)).collect();
@@ -583,6 +594,7 @@ fn words(g: &Graph, text: &str) -> Vec<Seed> {
     let mut out: Vec<Seed> = hits
         .into_iter()
         .map(|(node, ws)| {
+            let ws: BTreeSet<&String> = ws.into_iter().filter(|w| elsewhere.contains(*w)).collect();
             let n = (600 * ws.iter().map(|w| idf(w)).sum::<u64>() / sum).min(600);
             let list: Vec<&str> = ws.iter().take(3).map(|w| w.as_str()).collect();
             Seed {

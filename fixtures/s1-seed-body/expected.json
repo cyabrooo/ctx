@@ -1,0 +1,70 @@
+{
+  "origin": "hono-79bd2775",
+  "coverage": [
+    {
+      "report": "coverage.xml",
+      "test": "tests/router/pattern.test.ts"
+    }
+  ],
+  "runs": {
+    "bundle": {
+      "args": [
+        "--budget",
+        "40000"
+      ],
+      "exit": 0,
+      "seeds": [
+        "src/router/pattern.ts#Routing.PatternRouter"
+      ],
+      "definitions": [
+        "src/router/pattern.ts:21-69"
+      ],
+      "blocks": [
+        "src/router/pattern.ts:1-2",
+        "src/router/pattern.ts:21-69"
+      ],
+      "tests": [
+        "tests/router/pattern.test.ts:1-16"
+      ],
+      "uncertainty": [],
+      "free_percent_min": 85
+    },
+    "tight-budget": {
+      "args": [
+        "--budget",
+        "1200"
+      ],
+      "exit": 0,
+      "seeds": [
+        "src/router/pattern.ts#Routing.PatternRouter"
+      ],
+      "definitions": [
+        "src/router/pattern.ts:21-69"
+      ],
+      "blocks": [
+        "src/router/pattern.ts:1-2",
+        "src/router/pattern.ts:21-69"
+      ],
+      "tests": [
+        "tests/router/pattern.test.ts:1-16"
+      ]
+    },
+    "too-small": {
+      "args": [
+        "--budget",
+        "500"
+      ],
+      "exit": 3,
+      "stderr": "ctx: the seeds need their complete definitions: src/router/pattern.ts#Routing.PatternRouter (522 tokens): budget of 500 tokens cannot hold the required code; minimum budget: 884"
+    },
+    "no-seed-body": {
+      "args": [
+        "--budget",
+        "40000",
+        "--no-seed-body"
+      ],
+      "exit": 2,
+      "stderr": "ctx: definition body missing: src/router/pattern.ts#Routing.PatternRouter (lines 21-69)"
+    }
+  }
+}

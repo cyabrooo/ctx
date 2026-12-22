@@ -1,0 +1,31 @@
+<?xml version="1.0" ?>
+<!-- Written by hand for this fixture, not by a tool. -->
+<coverage version="7.6" line-rate="0" branch-rate="0" complexity="0">
+  <sources>
+    <source></source>
+  </sources>
+  <packages>
+    <package name="." line-rate="0" branch-rate="0" complexity="0">
+      <classes>
+        <class name="codec.ts" filename="src/wire/codec.ts" line-rate="0" branch-rate="0" complexity="0">
+          <methods/>
+          <lines>
+            <line number="7" hits="0"/>
+            <line number="11" hits="0"/>
+            <line number="15" hits="0"/>
+            <line number="21" hits="0"/>
+            <line number="30" hits="0"/>
+            <line number="31" hits="0"/>
+            <line number="38" hits="1"/>
+            <line number="39" hits="1"/>
+            <line number="40" hits="1"/>
+            <line number="41" hits="1"/>
+            <line number="42" hits="1"/>
+            <line number="46" hits="1"/>
+            <line number="47" hits="1"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

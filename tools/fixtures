@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Acceptance fixtures: a small repository, a task, and what the bundle must look like.
+
+    fixtures list
+    fixtures run [ID ...]      all of them without an ID
+
+Everything expected is in fixtures/<id>/expected.json, see fixtures/README.md. Each fixture is built
+twice in two fresh repositories, and both results must be the same bytes. The binary is $CTX_BIN, else
+the newest build under target/, else `ctx` from PATH.
+"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "fixtures"
+MAX_SECONDS, MAX_TOTAL = 2, 10
+KEYS = {"origin", "coverage", "runs", "gate"}
+RUN_KEYS = {"args", "exit", "stderr", "seeds", "blocks", "tests", "required", "uncertainty", "definitions",
+            "free_percent_min"}
+GATE_KEYS = {"write", "remove", "replace", "exit", "violations"}
+# The commit is part of the bundle, so its author and date must not change.
+ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+       **{f"GIT_{who}_{k}": v for who in ("AUTHOR", "COMMITTER")
+          for k, v in (("NAME", "fixture"), ("EMAIL", "fixture@example.invalid"), ("DATE", "2026-01-01T00:00:00Z"))}}
+
+
+def binary():
+    if os.environ.get("CTX_BIN"):
+        return os.environ["CTX_BIN"]
+    exe = "ctx.exe" if os.name == "nt" else "ctx"
+    built = [p for p in (ROOT / "target" / d / exe for d in ("release", "debug")) if p.exists()]
+    found = max(built, key=lambda p: p.stat().st_mtime, default=None) or shutil.which("ctx")
+    if not found:
+        sys.exit("no ctx binary: cargo build, or set CTX_BIN")
+    return str(found)
+
+
+def sh(cwd, *args):
+    return subprocess.run(args, cwd=cwd, env=ENV, capture_output=True)
+
+
+def setup(src, dst):
+    shutil.copytree(src / "repo", dst)
+    for args in (["init", "-q", "-b", "main"], ["config", "core.autocrlf", "false"], ["add", "-A"],
+                 ["commit", "-qm", "fixture"]):
+        p = sh(dst, "git", *args)
+        if p.returncode:
+            raise RuntimeError(f"git {args[0]}: {p.stderr.decode()}")
+
+
+class Check:
+    """Collects differences as `path of the field: expected, got`."""
+
+    def __init__(self):
+        self.errors = []
+
+    def same(self, field, want, got):
+        if want == got:
+            return
+        if isinstance(want, list) and isinstance(got, list):
+            for i in range(max(len(want), len(got))):
+                w, g = (x[i] if i < len(x) else "nothing" for x in (want, got))
+                self.same(f"{field}[{i}]", w, g)
+        elif isinstance(want, dict) and isinstance(got, dict):
+            for k in sorted(want.keys() | got.keys()):
+                self.same(f"{field}.{k}", want.get(k, "nothing"), got.get(k, "nothing"))
+        else:
+            self.errors.append(f"{field}: expected {json.dumps(want)}, got {json.dumps(got)}")
+
+    def true(self, field, ok, message):
+        if not ok:
+            self.errors.append(f"{field}: {message}")
+
+
+def place(b):
+    return f"{b['path']}:{b['start']}-{b['end']}"
+
+
+def check_run(c, name, want, repo, p):
+    field = f"runs.{name}"
+    for k in want.keys() - RUN_KEYS:
+        c.true(f"{field}.{k}", False, "unknown key")
+    c.same(f"{field}.exit", want["exit"], p.returncode)
+    c.same(f"{field}.stderr", want.get("stderr", ""), p.stderr.decode().replace("\r\n", "\n").strip())
+    if p.returncode or want["exit"]:
+        return
+    bundle, xml = json.loads((repo / ".ctx/current.json").read_text(encoding="utf-8")), p.stdout.decode()
+    c.same(f"{field}.seeds", want["seeds"], [f"{s['path']}#{s['symbol']}" for s in bundle["seeds"]])
+    for k in ("blocks", "tests"):
+        c.same(f"{field}.{k}", want[k], [place(b) for b in bundle[k]])
+    if "required" in want:
+        c.same(f"{field}.required", want["required"], bundle.get("required", {}))
+    if "uncertainty" in want:
+        c.same(f"{field}.uncertainty", want["uncertainty"], [f"{u['why']} ({u['conf']})" for u in bundle["uncertainty"]])
+    # The text the agent reads, not only the references to it.
+    code = xml.split("\n<tests>\n")[0]
+    for i, d in enumerate(want.get("definitions", [])):
+        path, lines = d.rsplit(":", 1)
+        a, z = map(int, lines.split("-"))
+        text = "\n".join((repo / path).read_text(encoding="utf-8").split("\n")[a - 1:z])
+        c.true(f"{field}.definitions[{i}]", text in code, f"{d} is not there in one piece before the first test")
+    free = 100 - 100 * bundle["used"] / bundle["budget"]
+    least = want.get("free_percent_min", 0)
+    c.true(f"{field}.free_percent_min", free >= least, f"expected at least {least}, got {free:.1f}")
+
+
+def check_gate(c, ctx, repo, steps):
+    """Each step starts from the committed state, right after the first run built its bundle."""
+    for name, s in steps.items():
+        field = f"gate.{name}"
+        for k in s.keys() - GATE_KEYS:
+            c.true(f"{field}.{k}", False, "unknown key")
+        sh(repo, "git", "checkout", "-q", "--", ".")
+        for path in s.get("remove", []):
+            (repo / path).unlink()
+        for path, (old, new) in s.get("replace", {}).items():
+            text = (repo / path).read_text(encoding="utf-8")
+            c.true(f"{field}.replace.{path}", text.count(old) == 1, f"{old!r} must occur exactly once")
+            (repo / path).write_text(text.replace(old, new), encoding="utf-8", newline="\n")
+        p = sh(repo, ctx, "--json", "verify", "--no-tests")
+        c.same(f"{field}.exit", s["exit"], p.returncode)
+        try:
+            got = [f"{v['kind']} {v['path']}: {v['detail']}" for v in json.loads(p.stdout)["violations"]]
+        except (ValueError, KeyError):
+            got = [p.stderr.decode().strip()]
+        c.same(f"{field}.violations", s["violations"], got)
+
+
+def run(ctx, name):
+    src, c, start = FIXTURES / name, Check(), time.monotonic()
+    want = json.loads((src / "expected.json").read_text(encoding="utf-8"))
+    for k in want.keys() - KEYS:
+        c.true(k, False, "unknown key")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        outputs = []
+        for n in ("a", "b"):
+            repo = pathlib.Path(tmp).resolve() / n
+            setup(src, repo)
+            for r in want.get("coverage", []):
+                p = sh(repo, ctx, "index", "--coverage", src / r["report"], "--coverage-test", r["test"])
+                c.same(f"coverage.{r['report']}.exit", 0, p.returncode)
+            got = []
+            # Backwards, so that the bundle of the first run is the one the gate sees.
+            for k, r in reversed(want["runs"].items()):
+                p = sh(repo, ctx, "build", "--task-file", src / "task.txt", *r["args"])
+                if n == "a":
+                    check_run(c, k, r, repo, p)
+                got.append((p.returncode, p.stdout, p.stderr))
+            outputs.append((got, (repo / ".ctx/current.json").read_bytes(), (repo / ".ctx/current.xml").read_bytes()))
+        c.true("determinism", outputs[0] == outputs[1], "two runs gave different bytes")
+        check_gate(c, ctx, pathlib.Path(tmp).resolve() / "a", want.get("gate", {}))
+    return name, c.errors, time.monotonic() - start
+
+
+def main():
+    names = sorted(p.parent.name for p in FIXTURES.glob("*/expected.json"))
+    if sys.argv[1:] == ["list"]:
+        print("\n".join(names))
+        return 0
+    if sys.argv[1:2] != ["run"]:
+        sys.exit(__doc__)
+    chosen = sys.argv[2:] or names
+    if unknown := set(chosen) - set(names):
+        sys.exit(f"no such fixture: {', '.join(sorted(unknown))}; there are {', '.join(names)}")
+    ctx, start, bad = binary(), time.monotonic(), 0
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        for name, errors, seconds in pool.map(lambda n: run(ctx, n), chosen):
+            if seconds > MAX_SECONDS:
+                errors.append(f"time: expected at most {MAX_SECONDS} s, took {seconds:.1f} s")
+            print(f"{'FAIL' if errors else 'ok  '} {name} ({seconds:.2f} s)")
+            for e in errors:
+                print(f"     fixtures/{name}/expected.json {e}")
+            bad += bool(errors)
+    total = time.monotonic() - start
+    if total > MAX_TOTAL:
+        print(f"FAIL all fixtures together took {total:.1f} s, the limit is {MAX_TOTAL} s")
+        bad += 1
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -359,3 +359,17 @@ fn the_class_a_failing_test_exercises_comes_with_its_methods() {
     let b = s.ctx(0, &["build", "--test", "src/router.test.ts > matches"]);
     assert!(b.contains("step3(x: number)") && b.contains("step11(x: number)"), "{b}");
 }
+
+#[test]
+fn a_long_seed_is_complete_even_with_a_known_line() {
+    let body: String = (0..300).map(|i| format!("    x{i} = {i}\n")).collect();
+    let s = Sandbox::new(&[(
+        "long.py",
+        &format!("def before(): ...\n\n\ndef long():\n{body}\n\ndef after(): ...\n"),
+    )]);
+    let b = build(&s, &["--path", "long.py:200"]);
+    let blocks: Vec<_> =
+        b["blocks"].as_array().unwrap().iter().map(|x| (x["start"].as_u64(), x["end"].as_u64())).collect();
+    // One block: the head of the file is close enough to be part of it.
+    assert_eq!(blocks, [(Some(1), Some(304))]);
+}

@@ -39,7 +39,7 @@ pub fn build(repo: &Repo, g: &Graph, req: &Request, budget: u32, state: State) -
     }
     let reached = expand::reach(g, &seeds);
     let notes = memory::load(repo)?;
-    let sel = alloc::allocate(g, &src, &seeds, &reached, &notes, budget)?;
+    let sel = alloc::allocate(g, &src, &seeds, &reached, &notes, budget, !req.no_seed_body)?;
     let mut b = Bundle {
         version: VERSION,
         commit: repo.head()?,

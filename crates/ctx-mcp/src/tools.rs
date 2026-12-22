@@ -133,7 +133,13 @@ fn parse<T: DeserializeOwned>(args: &Value) -> Result<T> {
 fn seed(dir: &Path, args: &Value) -> Result<String> {
     let a: Seed = parse(args)?;
     let repo = Repo::open(dir)?;
-    let req = Request { task: a.task, trace: a.trace, failing_tests: a.failing_tests, paths: a.paths };
+    let req = Request {
+        task: a.task,
+        trace: a.trace,
+        failing_tests: a.failing_tests,
+        paths: a.paths,
+        no_seed_body: false,
+    };
     let b = ops::build(&repo, &req, a.budget, a.expand == Mode::Auto)?;
     Ok(ops::render(&repo, &b))
 }

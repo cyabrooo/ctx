@@ -9,7 +9,8 @@ use crate::expand::Reached;
 use crate::graph::*;
 use crate::memory;
 use crate::seeds::Seeds;
-use crate::tokens::BYTES_PER_TOKEN;
+use crate::tokens::{self, BYTES_PER_TOKEN};
+use anyhow::Result;
 use sha1::{Digest, Sha1};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -49,6 +50,18 @@ impl fmt::Display for BudgetTooSmall {
 }
 
 impl std::error::Error for BudgetTooSmall {}
+
+/// A bundle that points at code without showing it makes the agent search again.
+#[derive(Debug)]
+pub struct SeedBodyMissing(pub Vec<String>);
+
+impl fmt::Display for SeedBodyMissing {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "definition body missing: {}", self.0.join(", "))
+    }
+}
+
+impl std::error::Error for SeedBodyMissing {}
 
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -125,6 +138,11 @@ impl<'a> Layout<'a> {
         self.files.values().flat_map(|l| self.blocks_of(l)).partition(|b| !is_test_path(&b.path))
     }
 
+    /// Is this range there in one piece?
+    fn has(&self, path: &str, start: u32, end: u32) -> bool {
+        self.files.get(path).is_some_and(|l| l.iter().any(|i| i.start <= start && end <= i.end))
+    }
+
     pub fn covers(&self, path: &str, line: u32) -> bool {
         self.files.get(path).is_some_and(|l| l.iter().any(|i| i.start <= line && line <= i.end))
     }
@@ -174,6 +192,10 @@ fn spans(g: &Graph, r: &Reached) -> (Vec<(u32, u32)>, &'static str) {
     match (n.kind, r.line) {
         (NodeKind::Module, Some(l)) => (vec![window(l)], ""),
         (NodeKind::Module, None) => (vec![(1, n.head_end.min(HEAD_OF_LONG).min(lines))], ""),
+        // What a definition is nested in matters for its head, not for the other members.
+        _ if n.head_end < n.end && !r.is_seed && r.why.starts_with("encloses") => {
+            (vec![(n.start, n.head_end.min(n.start + HEAD_OF_LONG - 1))], "")
+        }
         _ if n.head_end < n.end && n.end - n.start >= SMALL_FILE => {
             // Classes and test groups: the header here, members on their own merit.
             let mut v = vec![(n.start, n.head_end.min(n.start + LONG_DEF))];
@@ -189,6 +211,27 @@ fn spans(g: &Graph, r: &Reached) -> (Vec<(u32, u32)>, &'static str) {
         }
         _ => (vec![(n.start, n.end)], ""),
     }
+}
+
+/// Seeds that are definitions. A module has no body, and a failing test is no code to change.
+fn needs_body(g: &Graph, r: &Reached) -> bool {
+    r.is_seed && g.nodes[r.node as usize].kind != NodeKind::Module && !g.is_test(r.node)
+}
+
+/// The complete definition, and what it is nested in: the heads of its class and namespace,
+/// not their other members.
+fn seed_body(g: &Graph, r: &Reached) -> Vec<Item> {
+    let item = |start, end, why| Item { path: g.path(r.node).to_string(), start, end, why, conf: r.conf };
+    let n = &g.nodes[r.node as usize];
+    let mut out = vec![item(n.start, n.end, format!("seed: {}", r.why))];
+    let mut cur = n.parent;
+    while let Some(p) = cur {
+        let p = &g.nodes[p as usize];
+        let end = p.head_end.min(p.start + HEAD_OF_LONG - 1);
+        out.push(item(p.start, end, format!("encloses {}", n.symbol)));
+        cur = p.parent;
+    }
+    out
 }
 
 fn items(g: &Graph, r: &Reached) -> Vec<Item> {
@@ -232,7 +275,8 @@ pub fn allocate(
     reached: &[Reached],
     notes: &[memory::Note],
     budget: u32,
-) -> Result<Selection, BudgetTooSmall> {
+    with_bodies: bool,
+) -> Result<Selection> {
     let total = budget as usize * BYTES_PER_TOKEN;
     // The expansion reserve is never spent here; it belongs to `ctx expand`.
     let spendable = total * (100 - RESERVE_EXPANSION) / 100;
@@ -262,13 +306,40 @@ pub fn allocate(
     // Room for the closing "n more" line, so that omissions are never silent.
     fixed += render_doubt(&more(usize::MAX)).len();
 
+    let bodies: Vec<&Reached> = reached.iter().filter(|r| needs_body(g, r)).collect();
     for r in reached.iter().filter(|r| r.is_seed) {
-        layout.add(&items(g, r), usize::MAX);
+        if !needs_body(g, r) {
+            layout.add(&items(g, r), usize::MAX);
+        } else if with_bodies {
+            layout.add(&seed_body(g, r), usize::MAX);
+        }
+    }
+    let missing: Vec<String> = bodies
+        .iter()
+        .map(|r| (g.path(r.node), &g.nodes[r.node as usize]))
+        .filter(|(path, n)| !layout.has(path, n.start, n.end))
+        .map(|(path, n)| format!("{path}#{} (lines {}-{})", n.symbol, n.start, n.end))
+        .collect();
+    if !missing.is_empty() {
+        return Err(SeedBodyMissing(missing).into());
     }
     let need = fixed + layout.bytes();
     if need > spendable {
         let tokens = (need * 100).div_ceil((100 - RESERVE_EXPANSION) * BYTES_PER_TOKEN) as u32 + 1;
-        return Err(BudgetTooSmall { budget, minimum: tokens });
+        let mut sizes: Vec<(usize, String)> = bodies
+            .iter()
+            .map(|r| {
+                let (path, n) = (g.path(r.node), &g.nodes[r.node as usize]);
+                (
+                    tokens::estimate(src.text(path, n.start, n.end).len()) as usize,
+                    format!("{path}#{}", n.symbol),
+                )
+            })
+            .collect();
+        sizes.sort_by(|a, b| b.cmp(a));
+        let list: Vec<String> = sizes.iter().take(5).map(|(n, s)| format!("{s} ({n} tokens)")).collect();
+        let e = anyhow::Error::from(BudgetTooSmall { budget, minimum: tokens });
+        return Err(e.context(format!("the seeds need their complete definitions: {}", list.join(", "))));
     }
     let mut used = fixed;
 
