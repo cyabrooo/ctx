@@ -97,6 +97,12 @@ Beides ist behoben.
    Der normale Modus ist getrennt geprüft, siehe DECISION_BASELINE.md. Der Benchmark sagt über ihn nichts.
 7. ctx wird nach dem Start nicht mehr geändert.
 
+8. **Vor dem ersten Lauf berichtigt:** Beim ersten Ziehen scheiterten 20 Kandidaten aus networkx und 9 aus scrapy schon
+   beim Start von pytest, weil die Testumgebung unvollständig war. Das hätte die Auswahl verzerrt. Beide Umgebungen
+   sind berichtigt und beide Projekte mit derselben Regel neu gezogen. Die übrigen sechs blieben, wie sie waren.
+9. **Dünne Aufgaben bleiben drin.** `scrapy-953a7f42` sagt nur „Fix a merge error“. Die Regel hat sie gezogen, und
+   Aussortieren von Hand ist nicht erlaubt.
+
 ## Auswertung (S7), festgelegt vor dem ersten Lauf
 
 `bench/evaluate.py` rechnet, Regeln wie im Auftrag, mit diesen Festlegungen:

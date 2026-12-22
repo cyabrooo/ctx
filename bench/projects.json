@@ -121,7 +121,7 @@
         "Pillow"
       ]
     ],
-    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/test_x.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider \"$@\"\n",
+    "run_tests": "#!/bin/sh\n# Usage: ./run-tests tests/test_x.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function \"$@\"\n",
     "links": [],
     "round2": {
       "stratum": "AB",
@@ -210,6 +210,11 @@
         "lxml",
         "pydot",
         "sympy"
+      ],
+      [
+        "{env}/venv/bin/python",
+        "-c",
+        "import site, pathlib; d = pathlib.Path(site.getsitepackages()[0]) / 'networkx-0.0.dist-info'; d.mkdir(exist_ok=True); (d / 'METADATA').write_text('Metadata-Version: 2.1\\nName: networkx\\nVersion: 0.0\\n'); (d / 'entry_points.txt').write_text('[networkx.backends]\\nnx_loopback = networkx.classes.tests.dispatch_interface:backend_interface\\n')"
       ]
     ],
     "run_tests": "#!/bin/sh\n# Usage: ./run-tests networkx/x/tests/test_y.py ...\nexport PYTHONPATH=\"$PWD\" PYTHONDONTWRITEBYTECODE=1\nexec {env}/venv/bin/python -m pytest -q -p no:cacheprovider \"$@\"\n",

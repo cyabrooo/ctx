@@ -1,0 +1,121 @@
+{"id": "django-27f4a039", "taken": false, "reason": "slower than the limit"}
+{"id": "django-f608b240", "taken": false, "reason": "used in round 1"}
+{"id": "django-6fa1a5a5", "taken": false, "reason": "used in round 1"}
+{"id": "django-ef019622", "taken": false, "reason": "used in round 1"}
+{"id": "django-de37857e", "taken": false, "reason": "used in round 1"}
+{"id": "django-1d2ebc1a", "taken": false, "reason": "slower than the limit"}
+{"id": "django-53155300", "taken": false, "reason": "used in round 1"}
+{"id": "django-b8c21008", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "django-06ab068c", "taken": false, "reason": "used in round 1"}
+{"id": "django-f10b8bdb", "taken": false, "reason": "used in round 1"}
+{"id": "django-aee0a97d", "taken": false, "reason": "used in round 1"}
+{"id": "django-81cf005f", "taken": false, "reason": "used in round 1"}
+{"id": "django-16a253bf", "taken": false, "reason": "used in round 1"}
+{"id": "django-6016ff95", "taken": false, "reason": "used in round 1"}
+{"id": "django-2f9b2a6b", "taken": false, "reason": "used in round 1"}
+{"id": "django-2bf46185", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "django-84bc44fe", "taken": false, "reason": "used in round 1"}
+{"id": "django-3a932558", "taken": false, "reason": "tests pass without the fix"}
+{"id": "django-c896b3e5", "taken": false, "reason": "used in round 1"}
+{"id": "django-f0e7bd90", "taken": false, "reason": "used in round 1"}
+{"id": "django-8afdd2bd", "taken": false, "reason": "used in round 1"}
+{"id": "django-29d2c0ba", "taken": false, "reason": "used in round 1"}
+{"id": "django-bafcd339", "taken": false, "reason": "used in round 1"}
+{"id": "django-10b25774", "taken": false, "reason": "tests pass without the fix"}
+{"id": "django-c67d8727", "taken": false, "reason": "used in round 1"}
+{"id": "django-9e2e5a31", "taken": false, "reason": "used in round 1"}
+{"id": "django-102c3c32", "taken": true, "reason": ""}
+{"id": "django-d3954c98", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "django-c57c20ff", "taken": true, "reason": ""}
+{"id": "django-a0f2e29e", "taken": false, "reason": "slower than the limit"}
+{"id": "django-5d6d1f05", "taken": true, "reason": ""}
+{"id": "django-3f079b9d", "taken": true, "reason": ""}
+{"id": "django-2d50268e", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "django-d9d05f10", "taken": false, "reason": "tests pass without the fix"}
+{"id": "django-8e3dec67", "taken": true, "reason": ""}
+{"id": "django-1860f0a3", "taken": false, "reason": "tests pass without the fix"}
+{"id": "django-6b212c29", "taken": true, "reason": ""}
+{"id": "django-308b6d6a", "taken": true, "reason": ""}
+{"id": "hono-aeb5e626", "taken": false, "reason": "used in round 1"}
+{"id": "hono-7b23ea05", "taken": false, "reason": "used in round 1"}
+{"id": "hono-990fd654", "taken": false, "reason": "used in round 1"}
+{"id": "hono-e85c476c", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "hono-ba95de97", "taken": false, "reason": "used in round 1"}
+{"id": "hono-2b07503c", "taken": false, "reason": "used in round 1"}
+{"id": "hono-e15d4f63", "taken": false, "reason": "used in round 1"}
+{"id": "hono-03358245", "taken": false, "reason": "used in round 1"}
+{"id": "hono-ee089794", "taken": false, "reason": "used in round 1"}
+{"id": "hono-528c479b", "taken": false, "reason": "used in round 1"}
+{"id": "hono-3df015d5", "taken": false, "reason": "used in round 1"}
+{"id": "hono-408dd6b2", "taken": false, "reason": "used in round 1"}
+{"id": "hono-e04b4f2f", "taken": false, "reason": "used in round 1"}
+{"id": "hono-397574c1", "taken": false, "reason": "used in round 1"}
+{"id": "hono-79bd2775", "taken": false, "reason": "used in round 1"}
+{"id": "hono-1821a1c1", "taken": false, "reason": "used in round 1"}
+{"id": "hono-ef4f6637", "taken": false, "reason": "used in round 1"}
+{"id": "hono-78e7667f", "taken": false, "reason": "tests pass without the fix"}
+{"id": "hono-a325a491", "taken": false, "reason": "used in round 1"}
+{"id": "hono-d867b9de", "taken": false, "reason": "tests pass without the fix"}
+{"id": "hono-79f23af6", "taken": false, "reason": "used in round 1"}
+{"id": "hono-a4b4e934", "taken": false, "reason": "slower than the limit"}
+{"id": "hono-979ebdfd", "taken": false, "reason": "used in round 1"}
+{"id": "hono-dd30c11e", "taken": false, "reason": "used in round 1"}
+{"id": "hono-c59d3dda", "taken": true, "reason": ""}
+{"id": "hono-7d3fc310", "taken": true, "reason": ""}
+{"id": "hono-accfec97", "taken": true, "reason": ""}
+{"id": "hono-24f5adac", "taken": true, "reason": ""}
+{"id": "hono-e86bdaf4", "taken": true, "reason": ""}
+{"id": "hono-75ff8e3e", "taken": false, "reason": "tests pass without the fix"}
+{"id": "hono-a8ae5b1d", "taken": false, "reason": "tests pass without the fix"}
+{"id": "hono-fd7a3305", "taken": true, "reason": ""}
+{"id": "scrapy-953a7f42", "taken": true, "reason": ""}
+{"id": "scrapy-4091b936", "taken": true, "reason": ""}
+{"id": "scrapy-15a3cf42", "taken": false, "reason": "slower than the limit"}
+{"id": "scrapy-03b2b7b2", "taken": false, "reason": "slower than the limit"}
+{"id": "scrapy-0778a741", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "scrapy-b05336f1", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "scrapy-bb6dc3ee", "taken": true, "reason": ""}
+{"id": "scrapy-e8c708f8", "taken": true, "reason": ""}
+{"id": "scrapy-a4109754", "taken": true, "reason": ""}
+{"id": "scrapy-544f4d2d", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "scrapy-63d5ce62", "taken": true, "reason": ""}
+{"id": "sphinx-378a332a", "taken": false, "reason": "tests pass without the fix"}
+{"id": "sphinx-2ac430c6", "taken": true, "reason": ""}
+{"id": "sphinx-245dea09", "taken": false, "reason": "tests pass without the fix"}
+{"id": "sphinx-f578eedb", "taken": true, "reason": ""}
+{"id": "sphinx-8949df49", "taken": true, "reason": ""}
+{"id": "sphinx-f928da16", "taken": false, "reason": "tests pass without the fix"}
+{"id": "sphinx-1a62f317", "taken": true, "reason": ""}
+{"id": "sphinx-58e64d40", "taken": true, "reason": ""}
+{"id": "sphinx-2364f169", "taken": true, "reason": ""}
+{"id": "networkx-a4dde6c9", "taken": true, "reason": ""}
+{"id": "networkx-c70ef2a5", "taken": true, "reason": ""}
+{"id": "networkx-c2da70be", "taken": true, "reason": ""}
+{"id": "networkx-1855ff64", "taken": true, "reason": ""}
+{"id": "networkx-084e8148", "taken": true, "reason": ""}
+{"id": "networkx-78192bab", "taken": true, "reason": ""}
+{"id": "ansible-e0666475", "taken": true, "reason": ""}
+{"id": "ansible-d4acd429", "taken": true, "reason": ""}
+{"id": "ansible-ed42c495", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "ansible-bf2610eb", "taken": true, "reason": ""}
+{"id": "ansible-3827d66b", "taken": false, "reason": "tests pass without the fix"}
+{"id": "ansible-76884711", "taken": true, "reason": ""}
+{"id": "ansible-c7c01063", "taken": true, "reason": ""}
+{"id": "ansible-35e81f86", "taken": true, "reason": ""}
+{"id": "ansible-901b834c", "taken": false, "reason": "slower than the limit"}
+{"id": "ansible-78c337b8", "taken": true, "reason": ""}
+{"id": "vue-55482292", "taken": false, "reason": "tests pass without the fix"}
+{"id": "vue-ede97e29", "taken": true, "reason": ""}
+{"id": "vue-0021d1b9", "taken": true, "reason": ""}
+{"id": "vue-c38f697f", "taken": true, "reason": ""}
+{"id": "vue-374a046f", "taken": true, "reason": ""}
+{"id": "vue-2fec7d53", "taken": true, "reason": ""}
+{"id": "vue-a403872b", "taken": true, "reason": ""}
+{"id": "prettier-089c328c", "taken": true, "reason": ""}
+{"id": "prettier-52af741c", "taken": true, "reason": ""}
+{"id": "prettier-4214da96", "taken": true, "reason": ""}
+{"id": "prettier-bd76bd33", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "prettier-b459ecf5", "taken": true, "reason": ""}
+{"id": "prettier-32903065", "taken": false, "reason": "tests fail with the fix in this environment"}
+{"id": "prettier-35a7fb93", "taken": true, "reason": ""}
+{"id": "prettier-4a1293c7", "taken": true, "reason": ""}

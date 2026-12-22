@@ -20,6 +20,11 @@ anderen (`issue`) gibt es nur den Text, und die Tests kommen erst zur Auswertung
 ctx wurde nur mit dem Dev-Satz verbessert. Der Testsatz lief danach genau einmal. Das Ergebnis steht in
 [docs/BENCH.md](../docs/BENCH.md).
 
+Runde 2 hat 50 neue Aufgaben aus acht Projekten (`tasks/round2.json`) in drei Strata: Datei genannt (10), Datei nicht
+genannt (20), Repository über 5.000 Dateien (20). Gezogen mit `python bench/mine.py round2`, alle geprüften Kandidaten
+mit Ausschlussgrund stehen in `results/round2/mining.jsonl`. Plan und Regeln der Auswertung standen vor dem ersten Lauf
+fest: [docs/DECISION_PLAN.md](../docs/DECISION_PLAN.md).
+
 ## Ablauf
 
 ```
@@ -28,6 +33,8 @@ python bench/check.py                       # alle Aufgaben: vorher rot, nachher
 python bench/retrieval.py test              # Teil 1: Findet das Bündel die richtigen Dateien? ohne Modell, ca. 1 min
 python bench/run.py --model MODELL --budget 5 --out work/neu.jsonl     # Teil 2: Agent, alle Arme
 python bench/report.py                      # Bericht zu Runde 1
+python bench/evaluate.py                    # Tabellen und Urteil zu Runde 2
+python bench/required.py                    # Haben die Pflichttests mit den Seeds zu tun? ohne Modell
 python -m unittest discover -s bench        # Tests der Statistik
 ```
 

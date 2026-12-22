@@ -1,0 +1,785 @@
+[
+ {
+  "id": "django-102c3c32",
+  "project": "django",
+  "base": "d3954c981368eb4439be63f2f165d400f33bcd70",
+  "fix": "102c3c327d4974a58883b47a68f8d85da0be3648",
+  "text": "Enforced integer expiry times for file-based sessions.\n\nThank you to Chris Griffin for the report and James Bligh for the review.",
+  "gold": [
+   "django/contrib/sessions/backends/file.py"
+  ],
+  "test_files": [
+   "tests/sessions_tests/tests.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "django-c57c20ff",
+  "project": "django",
+  "base": "a868478f9e1c02e1b7ecbc06f1f5393d41ab1e9d",
+  "fix": "c57c20ff4e8b98b21fa85029614f36c933830790",
+  "text": "Fixed JSONL deserialization of Unicode line separators.",
+  "gold": [
+   "django/core/serializers/jsonl.py"
+  ],
+  "test_files": [
+   "tests/serializers/test_jsonl.py"
+  ],
+  "output": "======================================================================\nERROR: test_unicode_line_separators (serializers.test_jsonl.JsonlSerializerTestCase.test_unicode_line_separators) (separator=\"'\\\\x85'\", input_type=<class 'str'>)\nUnicode line separators (U+0085, U+2028, U+2029) are valid inside\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/core/serializers/jsonl.py\", line 66, in _get_lines\n    yield json.loads(line)\n          ~~~~~~~~~~^^^^^^\n  File \"/usr/local/lib/python3.13/json/__init__.py\", line 352, in loads\n    return _default_decoder.decode(s)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 345, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 361, in raw_decode\n    obj, end = self.scan_once(s, idx)\n               ~~~~~~~~~~~~~~^^^^^^^^\njson.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 61 (char 60)\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"tests/serializers/test_jsonl.py\", line 99, in test_unicode_line_separators\n    objects = list(serializers.deserialize(\"jsonl\", value))\n  File \"django/core/serializers/python.py\", line 136, in __iter__\n    for obj in self.stream:\n               ^^^^^^^^^^^\n  File \"django/core/serializers/jsonl.py\", line 68, in _get_lines\n    raise DeserializationError() from exc\ndjango.core.serializers.base.DeserializationError\n\n======================================================================\nERROR: test_unicode_line_separators (serializers.test_jsonl.JsonlSerializerTestCase.test_unicode_line_separators) (separator=\"'\\\\x85'\", input_type=<class 'bytes'>)\nUnicode line separators (U+0085, U+2028, U+2029) are valid inside\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/core/serializers/jsonl.py\", line 66, in _get_lines\n    yield json.loads(line)\n          ~~~~~~~~~~^^^^^^\n  File \"/usr/local/lib/python3.13/json/__init__.py\", line 352, in loads\n    return _default_decoder.decode(s)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 345, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 361, in raw_decode\n    obj, end = self.scan_once(s, idx)\n               ~~~~~~~~~~~~~~^^^^^^^^\njson.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 61 (char 60)\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"tests/serializers/test_jsonl.py\", line 99, in test_unicode_line_separators\n    objects = list(serializers.deserialize(\"jsonl\", value))\n  File \"django/core/serializers/python.py\", line 136, in __iter__\n    for obj in self.stream:\n               ^^^^^^^^^^^\n  File \"django/core/serializers/jsonl.py\", line 68, in _get_lines\n    raise DeserializationError() from exc",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "django-5d6d1f05",
+  "project": "django",
+  "base": "9600da0b98b98b00e310c66b964f259ad5932daa",
+  "fix": "5d6d1f051e0930537b8eda9760d05441d4279594",
+  "text": "Made models.E050 detect generic relations with database-level on_delete.",
+  "gold": [
+   "django/db/models/base.py"
+  ],
+  "test_files": [
+   "tests/invalid_models_tests/test_models.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "django-3f079b9d",
+  "project": "django",
+  "base": "2d50268e63b2ea6faeb69b8d39f36c6b5b57c645",
+  "fix": "3f079b9d84a52bf0b04f5ede7125c898fa2a0bcf",
+  "text": "Rejected firstof tags without arguments before \"as\".",
+  "gold": [
+   "django/template/defaulttags.py"
+  ],
+  "test_files": [
+   "tests/template_tests/syntax_tests/test_firstof.py"
+  ],
+  "output": "======================================================================\nFAIL: test_firstof_asvar_no_args (template_tests.syntax_tests.test_firstof.FirstOfTagTests.test_firstof_asvar_no_args)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"django/test/utils.py\", line 471, in inner\n    return func(*args, **kwargs)\n  File \"tests/template_tests/utils.py\", line 59, in inner\n    func(self)\n    ~~~~^^^^^^\n  File \"tests/template_tests/syntax_tests/test_firstof.py\", line 56, in test_firstof_asvar_no_args\n    with self.assertRaisesMessage(TemplateSyntaxError, msg):\n         ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/contextlib.py\", line 148, in __exit__\n    next(self.gen)\n    ~~~~^^^^^^^^^^\nAssertionError: TemplateSyntaxError not raised\n\n----------------------------------------------------------------------\nRan 17 tests in 0.014s\n\nFAILED (failures=1)",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "django-8e3dec67",
+  "project": "django",
+  "base": "368bef0b2e7a8b74b417af5bb8427758b9e3876a",
+  "fix": "8e3dec67c42f1557fe0ecb11b620ed707b01f498",
+  "text": "Fixed QuerySet.values() crash with an annotation transform.\n\nApplying a transform to an annotation alias in values() crashed with\nAttributeError when the annotation's output_field was not attached to a\nmodel:\n\n    Book.objects.annotate(published=TruncMonth(\"pubdate\")).values(\"published__year\")\n\n    AttributeError: 'DateField' object has no attribute 'model'",
+  "gold": [
+   "django/db/models/sql/query.py"
+  ],
+  "test_files": [
+   "tests/annotations/tests.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "django-6b212c29",
+  "project": "django",
+  "base": "308b6d6ac0927d2095d380c84d9c7d101c851d4f",
+  "fix": "6b212c29e7dfa94f92110d5be034033f449a0cf2",
+  "text": "Avoided overwriting when FETCH_PEERS fetches deferred fields.\n\nIf a deferred field has been plucked via `refresh_from_db(fields=...)`\nor modified by assigning an attribute, it shouldn't be overwritten when\nattribute access on a peer triggers a `fetch_many()`.\n\nThe peer fetching should also tolerate deleted instances.",
+  "gold": [
+   "django/db/models/query_utils.py"
+  ],
+  "test_files": [
+   "tests/defer/tests.py"
+  ],
+  "output": "======================================================================\nERROR: test_fetch_peers_accessed_instance_deleted (defer.tests.DeferTests.test_fetch_peers_accessed_instance_deleted)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/defer/tests.py\", line 290, in test_fetch_peers_accessed_instance_deleted\n    p1.value\n  File \"django/db/models/query_utils.py\", line 288, in __get__\n    instance._state.fetch_mode.fetch(self, instance)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"django/db/models/fetch_modes.py\", line 38, in fetch\n    fetcher.fetch_many(instances)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 317, in fetch_many\n    setattr(instance, attname, value_by_pk[instance.pk])\n                               ~~~~~~~~~~~^^^^^^^^^^^^^\nKeyError: 1\n\n======================================================================\nERROR: test_fetch_peers_deleted_peer_does_not_cause_keyerror (defer.tests.DeferTests.test_fetch_peers_deleted_peer_does_not_cause_keyerror)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/defer/tests.py\", line 281, in test_fetch_peers_deleted_peer_does_not_cause_keyerror\n    _ = p2.value\n        ^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 288, in __get__\n    instance._state.fetch_mode.fetch(self, instance)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"django/db/models/fetch_modes.py\", line 38, in fetch\n    fetcher.fetch_many(instances)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 317, in fetch_many\n    setattr(instance, attname, value_by_pk[instance.pk])\n                               ~~~~~~~~~~~^^^^^^^^^^^^^\nKeyError: 1\n\n======================================================================\nERROR: test_fetch_peers_skips_peer_without_pk (defer.tests.DeferTests.test_fetch_peers_skips_peer_without_pk)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/defer/tests.py\", line 315, in test_fetch_peers_skips_peer_without_pk\n    self.assertEqual(p2.value, \"yy\")\n                     ^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 288, in __get__\n    instance._state.fetch_mode.fetch(self, instance)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"django/db/models/fetch_modes.py\", line 38, in fetch\n    fetcher.fetch_many(instances)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"django/db/models/query_utils.py\", line 317, in fetch_many\n    setattr(instance, attname, value_by_pk[instance.pk])\n                               ~~~~~~~~~~~^^^^^^^^^^^^^\nKeyError: None\n\n======================================================================\nFAIL: test_fetch_peers_preserves_local_modification (defer.tests.DeferTests.test_fetch_peers_preserves_local_modification)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"tests/defer/tests.py\", line 271, in test_fetch_peers_preserves_local_modification\n    self.assertEqual(p1.value, \"local modification\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "django-308b6d6a",
+  "project": "django",
+  "base": "a05e16a7230fe33d3f43f4a3aaed103cebb42efc",
+  "fix": "308b6d6ac0927d2095d380c84d9c7d101c851d4f",
+  "text": "Fixed deletion of cookies with __Http- and __Host-Http- prefixes.",
+  "gold": [
+   "django/http/response.py"
+  ],
+  "test_files": [
+   "tests/responses/test_cookie.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-c59d3dda",
+  "project": "hono",
+  "base": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+  "fix": "c59d3ddad4dc07ac16e3fb796d511ee29be0c98b",
+  "text": "jwt: accept only the canonical encoding of a signature\n\nThe code to change is in `src/utils/jwt/jwt.ts`.",
+  "gold": [
+   "src/utils/jwt/jwt.ts"
+  ],
+  "test_files": [
+   "src/utils/jwt/jwt.test.ts"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-7d3fc310",
+  "project": "hono",
+  "base": "2bd851c8489d80f6f03412217793cbcfd9450c86",
+  "fix": "7d3fc31045e95ed01b4aa02bd0514175436f5d02",
+  "text": "client: remove trailing slashes of the base URL without a regular expression",
+  "gold": [
+   "src/client/utils.ts"
+  ],
+  "test_files": [
+   "src/client/utils.test.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-accfec97",
+  "project": "hono",
+  "base": "cd50668335738d170ecd03e783f2f2d5317b95d6",
+  "fix": "accfec97bc7e5c62be27a6907ab7cc4b663d5572",
+  "text": "client: do not change the host with a path param",
+  "gold": [
+   "src/client/utils.ts"
+  ],
+  "test_files": [
+   "src/client/utils.test.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-24f5adac",
+  "project": "hono",
+  "base": "e86bdaf4c98035b6a0fa8b76e84061e518813ce1",
+  "fix": "24f5adac3a4713e8898839f68b0ac88e3d450f3e",
+  "text": "jsx: isolate the value of each async Provider",
+  "gold": [
+   "src/jsx/context.ts"
+  ],
+  "test_files": [
+   "src/jsx/index.test.tsx"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-e86bdaf4",
+  "project": "hono",
+  "base": "75ff8e3ea18485589816881c6278bc9783e56602",
+  "fix": "e86bdaf4c98035b6a0fa8b76e84061e518813ce1",
+  "text": "jsx/dom: restore the useActionState changes removed by #5636",
+  "gold": [
+   "src/jsx/dom/hooks/index.ts"
+  ],
+  "test_files": [
+   "src/jsx/dom/hooks/index.test.tsx"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "hono-fd7a3305",
+  "project": "hono",
+  "base": "95431d13f868cfd40ad49475d8c1999ca132ff84",
+  "fix": "fd7a3305afcc26cc180c4e0417e1bcf4df3125b0",
+  "text": "cookie: do not accept a lone double quote as a cookie value\n\nThe code to change is in `src/utils/cookie.ts`.",
+  "gold": [
+   "src/utils/cookie.ts"
+  ],
+  "test_files": [
+   "src/utils/cookie.test.ts"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-953a7f42",
+  "project": "scrapy",
+  "base": "0eb447b33490ea2ec1c747e0650f751b52a9ed5c",
+  "fix": "953a7f423a6e506bf47e44d52c7dd0e45c979b8b",
+  "text": "Fix a merge error.\n\nThe code to change is in `scrapy/spiders/sitemap.py`.",
+  "gold": [
+   "scrapy/spiders/sitemap.py"
+  ],
+  "test_files": [
+   "tests/test_spider_sitemap.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-4091b936",
+  "project": "scrapy",
+  "base": "4001c07fea040cbbaaac505412698ee91c7a1034",
+  "fix": "4091b936b6a1b6aeb4b7297b47015b1d1907b5ea",
+  "text": "Fix a regression on multiple waiters for robot_parser().",
+  "gold": [
+   "scrapy/downloadermiddlewares/robotstxt.py"
+  ],
+  "test_files": [
+   "tests/test_downloadermiddleware_robotstxt.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-bb6dc3ee",
+  "project": "scrapy",
+  "base": "b5cde701c3fb27a677968d6cef4776487209c738",
+  "fix": "bb6dc3eee9a4710a97b8d094baddf4a44345bb8e",
+  "text": "Fix counting free downloader slots on asyncio.\n\nThe code to change is in `scrapy/core/downloader/__init__.py`.",
+  "gold": [
+   "scrapy/core/downloader/__init__.py"
+  ],
+  "test_files": [
+   "tests/test_core_downloader.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-e8c708f8",
+  "project": "scrapy",
+  "base": "71172304618e143ab5ba1a7519d85301b61f3fba",
+  "fix": "e8c708f8d4e9c93b8c33f9a743c97275d18c1743",
+  "text": "Fix file store modification timestamps",
+  "gold": [
+   "scrapy/pipelines/files.py"
+  ],
+  "test_files": [
+   "tests/test_pipeline_files.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-a4109754",
+  "project": "scrapy",
+  "base": "41c3f3e1ffba7d62a222f217cb43827e0b91c323",
+  "fix": "a4109754c56b2ccf31d97cb21070e9fb63e3191e",
+  "text": "Fix LocalCache evicting a different key when updating an existing key",
+  "gold": [
+   "scrapy/utils/datatypes.py"
+  ],
+  "test_files": [
+   "tests/test_utils_datatypes.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "scrapy-63d5ce62",
+  "project": "scrapy",
+  "base": "a18d58d7b50e22c8356aef3efaf50ae36e6b18a2",
+  "fix": "63d5ce6272a7a6596672d6187a0c56c819782deb",
+  "text": "Fix cookie lookup for dotless hosts and IP addresses",
+  "gold": [
+   "scrapy/http/cookies.py"
+  ],
+  "test_files": [
+   "tests/test_downloadermiddleware_cookies.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-2ac430c6",
+  "project": "sphinx",
+  "base": "2502bfcaf1b293d3a504e90c53d4bec8ced1af03",
+  "fix": "2ac430c6df2ebd2bf3205386b8464ffb3df69035",
+  "text": "Fix autodoc event handler in sphinx.ext.napoleon",
+  "gold": [
+   "sphinx/ext/napoleon/docstring.py"
+  ],
+  "test_files": [
+   "tests/test_ext_napoleon/test_ext_napoleon_docstring.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-f578eedb",
+  "project": "sphinx",
+  "base": "8dd7a23feceb7d3d0496fa41c99d4f15958c4cdf",
+  "fix": "f578eedb106f696796d47ac2f1d14de269b97e08",
+  "text": "Fix incorrect index treatment of the ``:canonical:`` option in the ``py:type`` directive\n\nThe code to change is in `sphinx/domains/python/_object.py`.",
+  "gold": [
+   "sphinx/domains/python/_object.py"
+  ],
+  "test_files": [
+   "tests/test_domains/test_domain_py.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-8949df49",
+  "project": "sphinx",
+  "base": "7b4164a5f2b64781475e64daf2d05cce2a0261d8",
+  "fix": "8949df498fdf70acd3412b85ce42f20d0b4a0cdc",
+  "text": "Fix intersphinx reftitle for non-numeric versions\n\nThe code to change is in `sphinx/ext/intersphinx/_resolve.py`.",
+  "gold": [
+   "sphinx/ext/intersphinx/_resolve.py"
+  ],
+  "test_files": [
+   "tests/test_extensions/test_ext_intersphinx.py",
+   "tests/test_util/intersphinx_data.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-1a62f317",
+  "project": "sphinx",
+  "base": "13d2899666c9e492809adb690b9a66f7f7064ce6",
+  "fix": "1a62f3170ad7f2fe3f1f1bfc1d22e0e402e8e274",
+  "text": "Fix apidoc extension not setting default header/package name",
+  "gold": [
+   "sphinx/ext/apidoc/_extension.py"
+  ],
+  "test_files": [
+   "tests/test_extensions/test_ext_apidoc.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-58e64d40",
+  "project": "sphinx",
+  "base": "1a3d1def223a1967bb7af4029f5cae7859f9f518",
+  "fix": "58e64d401635c516937ebd553594a1ee31b903b5",
+  "text": "Fix ``_relative_path()`` for unresolved paths",
+  "gold": [
+   "sphinx/util/fileutil.py",
+   "sphinx/util/osutil.py"
+  ],
+  "test_files": [
+   "tests/test_util/test_util_fileutil.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "sphinx-2364f169",
+  "project": "sphinx",
+  "base": "37b7b54337e52562cb5e891ea2752d05a1dea5a5",
+  "fix": "2364f169ade55916164dbeecbee656afb8fd549f",
+  "text": "Fix parsing of PEP 695 functions",
+  "gold": [
+   "sphinx/domains/python/_object.py",
+   "sphinx/ext/autodoc/__init__.py"
+  ],
+  "test_files": [
+   "tests/test_domains/test_domain_py.py",
+   "tests/test_extensions/test_ext_autodoc.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-a4dde6c9",
+  "project": "networkx",
+  "base": "c70ef2a552438ab2b6af2749cb42f4897f459fe9",
+  "fix": "a4dde6c97addfaaffe2f4734208b666c09bbcd5a",
+  "text": "Fix out-of-bounds sampling in discrete_sequence",
+  "gold": [
+   "networkx/utils/random_sequence.py"
+  ],
+  "test_files": [
+   "networkx/utils/tests/test_random_sequence.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-c70ef2a5",
+  "project": "networkx",
+  "base": "11b12b53717545dc7555feefbe27e4d33a2ce11f",
+  "fix": "c70ef2a552438ab2b6af2749cb42f4897f459fe9",
+  "text": "BUG: Fix find_negative_cycle for a single-node negative self-loop",
+  "gold": [
+   "networkx/algorithms/shortest_paths/weighted.py"
+  ],
+  "test_files": [
+   "networkx/algorithms/shortest_paths/tests/test_weighted.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-c2da70be",
+  "project": "networkx",
+  "base": "1855ff64ab5ecc8e362f40080b443855d2a95838",
+  "fix": "c2da70be07e9d7793c1bfe0cf78843c934657679",
+  "text": "Fix off-by-one indexing bug in navigable_small_world_graph\n\nClarify behavior of long-range choices with large 'r'.\n\nThe code to change is in `networkx/generators/geometric.py`.",
+  "gold": [
+   "networkx/generators/geometric.py"
+  ],
+  "test_files": [
+   "networkx/generators/tests/test_geometric.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-1855ff64",
+  "project": "networkx",
+  "base": "17e5d18f22528d6b2d1e03aceed602a7b429e775",
+  "fix": "1855ff64ab5ecc8e362f40080b443855d2a95838",
+  "text": "BUG: Preserve node labels for zero-degree nodes in havel_hakimi_graph",
+  "gold": [
+   "networkx/algorithms/core.py",
+   "networkx/generators/degree_seq.py"
+  ],
+  "test_files": [
+   "networkx/algorithms/tests/test_core.py",
+   "networkx/generators/tests/test_degree_seq.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-084e8148",
+  "project": "networkx",
+  "base": "0c3f0e8d089917f505e518ac8d70a22c827a7420",
+  "fix": "084e8148d82d40a5631f360e0d0e0b858a8c70fb",
+  "text": "BUG: Fix approximate node connectivity for digraphs\n\n`approximation.node_connectivity` implements the same approach as the exact\n`node_connectivity`, algorithm 11 of Esfahanian's Connectivity Algorithms,\nwhich is stated for undirected graphs only. Its adaptation to digraphs was\nwrong in the same ways that #8837 fixed for the exact function, so it returned\nvalues that are too large. That contradicts its documented guarantee of a\nstrict lower bound on node connectivity.\n\nThree distinct defects, numbered as in #8837:\n\n1. The starting node was chosen by total degree. Node connectivity of a\n   digraph is bounded by the smaller of the in-degree and the out-degree,\n   since isolating a node only requires removing all its predecessors or all\n   its successors.\n\n3. The pairs of neighbors were built by chaining predecessors and successors,\n   so a node that is both was yielded twice.\n\n5. The starting node was always the source of the pair, never the target: the\n   local node connectivity was computed from the starting node to each of its\n   non-neighbors, but never from each of them back to it. Node connectivity of\n   a digraph is a minimum over ordered pairs and the two orders need not\n   agree, so when the starting node lay on the target side of every minimum\n   cut the smallest value was never computed. Page 513 of Even and Tarjan,\n   Network Flow and Testing Graph Connectivity, SIAM J. Comput.\n   4(4):507-518, 1975, states that for a digraph both N(v, w) and N(w, v) have\n   to be computed.\n\nDefects 2 and 4 of #8837 are specific to node cuts and have no counterpart\nhere.\n\nSelf-loops and parallel edges also inflated the initial bound, in undirected\ngraphs too. They are irrelevant for connectivity, so `G.degree` cannot be used\nto pick the starting node. On a complete graph no pair of nodes is left to\nlower the inflated bound again, and it was returned unchanged.\n\nThe code to change is in `networkx/algorithms/approximation/connectivity.py`.",
+  "gold": [
+   "networkx/algorithms/approximation/connectivity.py"
+  ],
+  "test_files": [
+   "networkx/algorithms/approximation/tests/test_connectivity.py"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "networkx-78192bab",
+  "project": "networkx",
+  "base": "d0e6fafb92f35f7171f7c16cc5063f425562ae4e",
+  "fix": "78192bab48d7ddd56da50d5b6e9884c19867cdd5",
+  "text": "BUG: Fix false negative in minimum and maximum spanning arborescence (fixes #8964)",
+  "gold": [
+   "networkx/algorithms/tree/branchings.py"
+  ],
+  "test_files": [
+   "networkx/algorithms/tree/tests/test_branchings.py"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "ansible-e0666475",
+  "project": "ansible",
+  "base": "d4acd429ead59d20baad84b6fd315672c1054c6a",
+  "fix": "e06664752f3adfdbd5d636993340d5d5f662207d",
+  "text": "Fix bytes_to_human rendering size at unit boundary as 1024.00",
+  "gold": [
+   "lib/ansible/module_utils/common/text/formatters.py"
+  ],
+  "test_files": [
+   "test/units/module_utils/common/text/formatters/test_bytes_to_human.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "ansible-d4acd429",
+  "project": "ansible",
+  "base": "3995e2abdf03128eeb822e251555bdb3d18ad82a",
+  "fix": "d4acd429ead59d20baad84b6fd315672c1054c6a",
+  "text": "decode url path before basename in get_response_filename\n\nwhen uri downloads into a directory dest, the destination filename is derived from the response url path by get_response_filename. basename ran before unquote, so a percent-encoded separator such as %2f survived basename and then decoded into ../, letting the written response body land outside dest. decode the path first so directory components are stripped before basename.",
+  "gold": [
+   "lib/ansible/module_utils/urls.py"
+  ],
+  "test_files": [
+   "test/units/module_utils/urls/test_urls.py",
+   "test/units/modules/test_get_url.py"
+  ],
+  "output": ".....FFF..............................                                   [100%]\n=================================== FAILURES ===================================\n____________ test_get_response_filename_from_url[encoded-traversal] ____________\n\nurl = 'https://example.com/foo/%2e%2e%2fetc%2fpasswd', expected = 'passwd'\n\n    @pytest.mark.parametrize(\n        ('url', 'expected'),\n        [\n            pytest.param('https://example.com/path/file.txt', 'file.txt', id='plain-path'),\n            pytest.param('https://example.com/path/file%20name.txt', 'file name.txt', id='encoded-space'),\n            pytest.param('https://example.com/foo/%2e%2e%2fetc%2fpasswd', 'passwd', id='encoded-traversal'),\n            pytest.param('https://example.com/foo/..%2f..%2fetc%2fpasswd', 'passwd', id='partially-encoded-traversal'),\n            pytest.param('http://ansible.com/a/%2e%2e%2f%2e%2e%2fetc%2fpasswd', 'passwd', id='encoded-traversal-with-prefix'),\n            pytest.param('https://example.com/%2e%2e', '..', id='encoded-dotdot'),\n            # only a single decode pass, so this stays a literal (separator-free) name\n            pytest.param('https://example.com/%252e%252e%252fpasswd', '%2e%2e%2fpasswd', id='double-encoded-traversal'),\n            pytest.param('https://example.com/', None, id='root-path'),\n            pytest.param('https://example.com/path/dirname/', 'dirname', id='trailing-slash'),\n        ],\n    )\n    def test_get_response_filename_from_url(url, expected):\n>       assert urls.get_response_filename(_mock_response(url=url)) == expected\nE       AssertionError: assert '../etc/passwd' == 'passwd'\nE         \nE         - passwd\nE         + ../etc/passwd\n\ntest/units/module_utils/urls/test_urls.py:63: AssertionError\n_______ test_get_response_filename_from_url[partially-encoded-traversal] _______\n\nurl = 'https://example.com/foo/..%2f..%2fetc%2fpasswd', expected = 'passwd'\n\n    @pytest.mark.parametrize(\n        ('url', 'expected'),\n        [\n            pytest.param('https://example.com/path/file.txt', 'file.txt', id='plain-path'),\n            pytest.param('https://example.com/path/file%20name.txt', 'file name.txt', id='encoded-space'),\n            pytest.param('https://example.com/foo/%2e%2e%2fetc%2fpasswd', 'passwd', id='encoded-traversal'),\n            pytest.param('https://example.com/foo/..%2f..%2fetc%2fpasswd', 'passwd', id='partially-encoded-traversal'),\n            pytest.param('http://ansible.com/a/%2e%2e%2f%2e%2e%2fetc%2fpasswd', 'passwd', id='encoded-traversal-with-prefix'),\n            pytest.param('https://example.com/%2e%2e', '..', id='encoded-dotdot'),\n            # only a single decode pass, so this stays a literal (separator-free) name\n            pytest.param('https://example.com/%252e%252e%252fpasswd', '%2e%2e%2fpasswd', id='double-encoded-traversal'),\n            pytest.param('https://example.com/', None, id='root-path'),\n            pytest.param('https://example.com/path/dirname/', 'dirname', id='trailing-slash'),\n        ],\n    )\n    def test_get_response_filename_from_url(url, expected):\n>       assert urls.get_response_filename(_mock_response(url=url)) == expected\nE       AssertionError: assert '../../etc/passwd' == 'passwd'\nE         \nE         - passwd\nE         + ../../etc/passwd\n\ntest/units/module_utils/urls/test_urls.py:63: AssertionError\n______ test_get_response_filename_from_url[encoded-traversal-with-prefix] ______\n\nurl = 'http://ansible.com/a/%2e%2e%2f%2e%2e%2fetc%2fpasswd', expected = 'passwd'\n",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "ansible-bf2610eb",
+  "project": "ansible",
+  "base": "a77b8a7ac60b5e20e64a8030b8499d1292d18f13",
+  "fix": "bf2610eb39b066994bb457f95359907aef0ae972",
+  "text": "Fix crash on no_log options with non-string defaults",
+  "gold": [
+   "lib/ansible/module_utils/common/parameters.py"
+  ],
+  "test_files": [
+   "test/units/module_utils/common/arg_spec/test_validate_valid.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "ansible-76884711",
+  "project": "ansible",
+  "base": "5482e6e6c926aa117bbc32d611bb1e1d38ee12b5",
+  "fix": "76884711a617bfe59b417df11fbfc42016c99de8",
+  "text": "Fix IndexError in apt_repository when validating short source lines",
+  "gold": [
+   "lib/ansible/modules/apt_repository.py"
+  ],
+  "test_files": [
+   "test/units/modules/test_apt_repository.py"
+  ],
+  "output": "............FFF..                                                        [100%]\n=================================== FAILURES ===================================\n___________________________ test_validate[type_only] ___________________________\n\nline = 'deb', expected = False\n\n    @pytest.mark.parametrize(\n        \"line, expected\", [\n            pytest.param(\"deb http://deb.debian.org/debian stable main contrib non-free\", True, id=\"valid_line\"),\n            pytest.param(\"# This is a commented line that should be ignored\", False, id=\"commented_line\"),\n            pytest.param(\"deb http://ftp.us.debian.org/debian sid main\", True, id=\"no_options_line\"),\n            pytest.param(\"deb-src http://ftp.debian.org/debian/ experimental/\", True, id=\"suite_with_slash\"),\n            pytest.param(\"deb-src http://ftp.debian.org/debian/ experimental/ main\", False, id=\"suite_with_slash_and_component\"),\n            pytest.param(\"deb [arch=amd64,i386] http://ftp.us.debian.org/debian sid main\", True, id=\"multi_arch_option_line\"),\n            pytest.param(\"deb [trusted=yes arch=amd64] https://example.com/debian focal\", False, id=\"invalid_line\"),\n            pytest.param(\"deb [trusted=yes arch=amd64] https://example.com/debian focal main\", True, id=\"trusted_option_line\"),\n            pytest.param(\"deb [trusted=yes signed-by=/etc/apt/key.gpg] http://my.repo.com/ubuntu focal-updates main\", True, id=\"signed_by_option_line\"),\n            pytest.param(\"deb-src [arch=amd64 trusted=yes] http://my.repo.com/ubuntu focal main universe\", True, id=\"multiple_components_line\"),\n            pytest.param(\"deb [arch=amd64,i386 trusted=yes] http://my.repo.com/ubuntu focal main\", True, id=\"multiple_arch_trusted_option_line\"),\n            pytest.param(\n                \"deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu/ xenial-updates main restricted # a comment at the end\",\n                True,\n                id=\"comment_at_end_line\"\n            ),\n            pytest.param(\"deb\", False, id=\"type_only\"),\n            pytest.param(\"deb https://example.com/debian\", False, id=\"uri_without_suite\"),\n            pytest.param(\"deb [arch=amd64] https://example.com/debian\", False, id=\"option_uri_without_suite\"),\n            pytest.param(\"\", False, id=\"empty_source\"),\n            pytest.param(\"deb [arch=amd64 http://example.com/debian focal main\", False, id=\"unclosed_option_bracket\"),\n        ]\n    )\n    def test_validate(line, expected):\n>       assert SourcesList._validate_source(line) == expected\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntest/units/modules/test_apt_repository.py:36: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nsource = 'deb'\n\n    @staticmethod\n    def _validate_source(source: str) -> bool:\n        \"\"\"\n        Validate a source string according to the SOURCES.LIST(5).\n        See: https://manpages.debian.org/trixie/apt/sources.list.5.en.html#ONE-LINE-STYLE_FORMAT\n        \"\"\"\n        parts = source.split()\n    \n        if not parts:\n            return False\n    \n        # Extract the type and handle options\n        if parts[0] not in VALID_SOURCE_TYPES:\n            return False\n    \n        # Check for options enclosed in square brackets\n        # The first element after the type might be the start of options\n        if len(parts) > 1 and parts[1].startswith('['):\n            if parts[1].endswith(']'):\n                # For single-word options",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "ansible-c7c01063",
+  "project": "ansible",
+  "base": "908c98c92b2d1820cea4a14dfd0d31ea0917fe69",
+  "fix": "c7c01063220c69c2db920b08b70a8ad2cdb432d8",
+  "text": "Fix mask_url to also mask password-only URLs",
+  "gold": [
+   "lib/ansible/module_utils/urls.py"
+  ],
+  "test_files": [
+   "test/units/module_utils/urls/test_mask_url.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "ansible-35e81f86",
+  "project": "ansible",
+  "base": "5149f7c64079d95a968dbdfd4fa8c3aeee394532",
+  "fix": "35e81f866f7e587e6cab75b2b3a94211037ed352",
+  "text": "Fix uncaught OverflowError in check_type_int for infinity strings",
+  "gold": [
+   "lib/ansible/module_utils/common/validation.py"
+  ],
+  "test_files": [
+   "test/units/module_utils/common/validation/test_check_type_int.py"
+  ],
+  "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n___________________________ test_check_type_int_fail ___________________________\n\n    def test_check_type_int_fail():\n        test_cases = (\n            {'k1': 'v1'},\n            (b'1', 1),\n            (3.14159, 3),\n            'b',\n            'inf',\n            '-inf',\n            'Infinity',\n            'nan',\n        )\n        for case in test_cases:\n            with pytest.raises(TypeError) as e:\n>               check_type_int(case)\n\ntest/units/module_utils/common/validation/test_check_type_int.py:36: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nvalue = 'inf'\n\n    def check_type_int(value):\n        \"\"\"Verify that the value is an integer and return it or convert the value\n        to an integer and return it\n    \n        Raises :class:`TypeError` if unable to convert to an int\n    \n        :arg value: String or int to convert of verify\n    \n        :return: int of given value\n        \"\"\"\n        if not isinstance(value, int):\n            try:\n>               if (decimal_value := decimal.Decimal(value)) != (int_value := int(decimal_value)):\n                                                                              ^^^^^^^^^^^^^^^^^^\nE               OverflowError: cannot convert Infinity to integer\n\nlib/ansible/module_utils/common/validation.py:482: OverflowError\n=========================== short test summary info ============================\nFAILED test/units/module_utils/common/validation/test_check_type_int.py::test_check_type_int_fail - OverflowError: cannot convert Infinity to integer\n1 failed, 1 passed in 0.04s",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "ansible-78c337b8",
+  "project": "ansible",
+  "base": "305ead513094b8db7dbe206421ae26826adbf329",
+  "fix": "78c337b82796bc2cedf6fba49d60b3d1a040c0c9",
+  "text": "encrypt: fix bcrypt salt string formatting",
+  "gold": [
+   "lib/ansible/_internal/_encryption/_crypt.py",
+   "lib/ansible/utils/encrypt.py"
+  ],
+  "test_files": [
+   "test/units/_internal/_encryption/test_crypt.py",
+   "test/units/utils/test_encrypt.py"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-ede97e29",
+  "project": "vue",
+  "base": "741da943ba51ef4757c40e2cd962e5bdea8fda95",
+  "fix": "ede97e29f65bf635c08136a35b2b36d0eb6eb23e",
+  "text": "suspense: drop the leaving branch's out-in afterLeave once it runs",
+  "gold": [
+   "packages/runtime-core/src/components/Suspense.ts"
+  ],
+  "test_files": [
+   "packages/runtime-core/__tests__/components/Suspense.spec.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-0021d1b9",
+  "project": "vue",
+  "base": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+  "fix": "0021d1b99d6367e58d96fec0e77ce76ee6cca58f",
+  "text": "hydration: skip fragment mismatch error under data-allow-mismatch\n\nThe code to change is in `packages/runtime-core/src/hydration.ts`.",
+  "gold": [
+   "packages/runtime-core/src/hydration.ts"
+  ],
+  "test_files": [
+   "packages/runtime-core/__tests__/hydration.spec.ts"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-c38f697f",
+  "project": "vue",
+  "base": "374a046fd4445af9ab3a7d573f951344c5b84ac9",
+  "fix": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+  "text": "compiler-core: keep the colon before a directive argument in v-pre",
+  "gold": [
+   "packages/compiler-core/src/parser.ts"
+  ],
+  "test_files": [
+   "packages/compiler-core/__tests__/parse.spec.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-374a046f",
+  "project": "vue",
+  "base": "2fec7d53e6075b00df500c54a60373a27c11cab9",
+  "fix": "374a046fd4445af9ab3a7d573f951344c5b84ac9",
+  "text": "runtime-core: track cloned component vnodes whose source is outside the current block",
+  "gold": [
+   "packages/runtime-core/src/vnode.ts"
+  ],
+  "test_files": [
+   "packages/runtime-core/__tests__/vnode.spec.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-2fec7d53",
+  "project": "vue",
+  "base": "a403872bf2ca80e0ba82bc61f48f6289118b841f",
+  "fix": "2fec7d53e6075b00df500c54a60373a27c11cab9",
+  "text": "compat: don't leak listeners into $props in PROPS updates (fix #16202)\n\nThe code to change is in `packages/runtime-core/src/componentProps.ts`.",
+  "gold": [
+   "packages/runtime-core/src/componentProps.ts"
+  ],
+  "test_files": [
+   "packages/vue-compat/__tests__/instance.spec.ts"
+  ],
+  "stratum": "A",
+  "kind": "issue"
+ },
+ {
+  "id": "vue-a403872b",
+  "project": "vue",
+  "base": "bfec01b9a410cddb25ad02d61b26b6c1364edd4f",
+  "fix": "a403872bf2ca80e0ba82bc61f48f6289118b841f",
+  "text": "hydration: clone cached vnodes when hydrating optimized children",
+  "gold": [
+   "packages/runtime-core/src/hydration.ts"
+  ],
+  "test_files": [
+   "packages/runtime-core/__tests__/hydration.spec.ts"
+  ],
+  "stratum": "B",
+  "kind": "issue"
+ },
+ {
+  "id": "prettier-089c328c",
+  "project": "prettier",
+  "base": "b60cdde9ab5d712a690a6b92b7bbed790d571a37",
+  "fix": "089c328c7bd06ee492ee79ffbe312a3cdecce3bb",
+  "text": "Fix crash on formatting malformed `@custom-selector`",
+  "gold": [
+   "src/language-css/parser-postcss.js"
+  ],
+  "test_files": [
+   "tests/format/css/atrule/__snapshots__/format.test.js.snap",
+   "tests/format/css/atrule/custom-selector.css"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "prettier-52af741c",
+  "project": "prettier",
+  "base": "917322aad1239c6937da17bdff605b950c0a3496",
+  "fix": "52af741ce6102953323f55cb472e5b60850c24e8",
+  "text": "Fix binary expression indentation in `with` statement",
+  "gold": [
+   "src/language-js/print/binaryish.js"
+  ],
+  "test_files": [
+   "tests/format/js/comments/while-like/__snapshots__/format.test.js.snap"
+  ],
+  "output": "FAIL tests/format/js/comments/while-like/format.test.js\nwith.js > format\n    Error: expect(received).toMatchSnapshot()\n    \n    Snapshot name: `with.js format 1`\n    \n    - Snapshot  - 1\n    + Received  + 1\n    \n    @@ -63,11 +63,11 @@\n      with (foo) /*4*/ {\n      }\n    \n      with (\n        foo ?? // 5\n    -   bar // 52\n    +     bar // 52\n      ) {\n      }\n    \n      with (foo) {\n      } // 6\n        at file://tests/config/format-test/test-format.js:47:7\n        at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n        at async onMessage (file:///home/user/ctx/bench/cache/env/prettier/node_modules/tinypool/dist/entry/process.js:39:18)\n\n › 1 snapshot failed.\nSnapshot Summary\n › 1 snapshot failed from 1 test suite. Inspect your code changes or re-run jest with `-u` to update them.\n\nTest Suites: 1 failed, 1 total\nTests:       1 failed, 47 passed, 48 total\nSnapshots:   1 failed, 3 passed, 4 total\nTime:        1.185 s, estimated 2 s\nRan all test suites matching tests/format/js/comments/while-like/format.test.js.",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "prettier-4214da96",
+  "project": "prettier",
+  "base": "79f9741340004814bb1ca0b8667e9f26b172b8a9",
+  "fix": "4214da965f3848df76de17e6f76c32e1415fecec",
+  "text": "Fix crash on Flow enums with babel parsers",
+  "gold": [
+   "src/language-js/parse/postprocess/index.js"
+  ],
+  "test_files": [
+   "tests/format/flow/enums-unknown-members/__snapshots__/format.test.js.snap",
+   "tests/format/flow/enums-unknown-members/format.test.js",
+   "tests/format/flow/enums/__snapshots__/format.test.js.snap",
+   "tests/format/flow/enums/format.test.js"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "prettier-b459ecf5",
+  "project": "prettier",
+  "base": "78a1e8feda483f09b580381e29d3c4e24aa4fef7",
+  "fix": "b459ecf5fa8d93fc5d7f6927d0e489a3e336a4ff",
+  "text": "Fix `--debug-check` and `--debug-print-ast` crash on BigInt literals",
+  "gold": [
+   "src/cli/format.js"
+  ],
+  "test_files": [
+   "tests/integration/__tests__/__snapshots__/debug-check.js.snap",
+   "tests/integration/__tests__/__snapshots__/debug-print-ast.js.snap",
+   "tests/integration/__tests__/debug-check.js",
+   "tests/integration/__tests__/debug-print-ast.js"
+  ],
+  "output": "FAIL tests/integration/__tests__/debug-check.js\nchecks BigInt literals with --debug-check > \n    Error: expect(received).toStrictEqual(expected) // deep equality\n    \n    Expected: 0\n    Received: 2\n        at file://tests/integration/run-cli.js:199:27\n        at async onMessage (file:///home/user/ctx/bench/cache/env/prettier/node_modules/tinypool/dist/entry/process.js:39:18)\n\nFAIL tests/integration/__tests__/debug-print-ast.js\nprints BigInt literals with --debug-print-ast\n    SyntaxError: Unexpected end of JSON input\n        at JSON.parse (<anonymous>)\n        at getAst (file://tests/integration/__tests__/debug-print-ast.js?1797961662957:28:12)\n        at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n        at async file://tests/integration/__tests__/debug-print-ast.js?1797961662957:39:5\n        at async onMessage (file:///home/user/ctx/bench/cache/env/prettier/node_modules/tinypool/dist/entry/process.js:39:18)\n\nprints RegExp literals with --debug-print-ast\n    Error: expect(received).toMatchSnapshot()\n    \n    Snapshot name: `prints RegExp literals with --debug-print-ast 1`\n    \n    - Snapshot  - 1\n    + Received  + 1\n    \n    @@ -5,8 +5,8 @@\n          \"regex\": {\n            \"flags\": \"ig\",\n            \"pattern\": \"a\",\n          },\n          \"type\": \"Literal\",\n    -     \"value\": \"(regexp) /a/gi\",\n    +     \"value\": {},\n        },\n      }\n        at file://tests/integration/__tests__/debug-print-ast.js?1797961662957:53:5\n        at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n        at async onMessage (file:///home/user/ctx/bench/cache/env/prettier/node_modules/tinypool/dist/entry/process.js:39:18)\n\n › 1 snapshot failed.\nSnapshot Summary\n › 1 snapshot failed from 1 test suite. Inspect your code changes or re-run jest with `-u` to update them.\n\nTest Suites: 2 failed, 2 total\nTests:       3 failed, 7 passed, 10 total\nSnapshots:   1 failed, 5 passed, 6 total\nTime:        3.565 s\nRan all test suites matching tests/integration/__tests__/debug-check.js|tests/integration/__tests__/debug-print-ast.js.",
+  "stratum": "C",
+  "kind": "trace"
+ },
+ {
+  "id": "prettier-35a7fb93",
+  "project": "prettier",
+  "base": "4a1293c7cd9b78da438d11e1fdbb7a9ab79c09ca",
+  "fix": "35a7fb930bc85e0237e0f7e669a5eec3bfad8f30",
+  "text": "Fix unnecessary closing tag breaks after Angular interpolations",
+  "gold": [
+   "src/language-html/print/children.js"
+  ],
+  "test_files": [
+   "tests/format/angular/closing-tag/__snapshots__/format.test.js.snap",
+   "tests/format/angular/closing-tag/after-interpolation.html",
+   "tests/format/angular/closing-tag/format.test.js",
+   "tests/format/angular/closing-tag/nested.html",
+   "tests/format/angular/closing-tag/punctuation.html",
+   "tests/format/angular/narrow-width/__snapshots__/format.test.js.snap",
+   "tests/format/angular/narrow-width/after-interpolation.html",
+   "tests/format/angular/narrow-width/format.test.js"
+  ],
+  "stratum": "C",
+  "kind": "issue"
+ },
+ {
+  "id": "prettier-4a1293c7",
+  "project": "prettier",
+  "base": "ab7eea5dd5831e1e4f14ef3df617e5b79d60161b",
+  "fix": "4a1293c7cd9b78da438d11e1fdbb7a9ab79c09ca",
+  "text": "Fix trailing comma added to `var()` with a custom property name starting with a digit",
+  "gold": [
+   "src/language-css/loc.js"
+  ],
+  "test_files": [
+   "tests/format/css/custom-property-trailing-comma/__snapshots__/format.test.js.snap",
+   "tests/format/css/custom-property-trailing-comma/numeric-name.css"
+  ],
+  "output": "FAIL tests/format/css/custom-property-trailing-comma/format.test.js\nnumeric-name.css > format\n    Error: expect(received).toMatchSnapshot()\n    \n    Snapshot name: `numeric-name.css format 1`\n    \n    - Snapshot  - 3\n    + Received  + 3\n    \n    @@ -10,13 +10,13 @@\n        top: min(var(--100px,), 5px);\n      }\n    \n      =====================================output=====================================\n      a {\n    -   width: min(calc(5 * var(--100px)), 80%);\n    -   height: max(var(--1), var(--2em)), 10px;\n    +   width: min(calc(5 * var(--100px,)), 80%);\n    +   height: max(var(--1), var(--2em,)), 10px;\n        margin: calc(var(--100px) * -1) var(--1a);\n    -   padding: var(--100px,);\n    +   padding: var(--100px);\n        top: min(var(--100px,), 5px);\n      }\n    \n      ================================================================================\n        at file://tests/config/format-test/test-format.js:47:7\n        at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n        at async onMessage (file:///home/user/ctx/bench/cache/env/prettier/node_modules/tinypool/dist/entry/process.js:39:18)\n\n › 1 snapshot failed.\nSnapshot Summary\n › 1 snapshot failed from 1 test suite. Inspect your code changes or re-run jest with `-u` to update them.\n\nTest Suites: 1 failed, 1 total\nTests:       1 failed, 5 passed, 6 total\nSnapshots:   1 failed, 1 passed, 2 total\nTime:        0.32 s\nRan all test suites matching tests/format/css/custom-property-trailing-comma|tests/format/css/custom-property-trailing-comma/format.test.js.",
+  "stratum": "C",
+  "kind": "trace"
+ }
+]
